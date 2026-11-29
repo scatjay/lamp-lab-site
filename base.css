@@ -52,3 +52,5 @@ nav.steps{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}nav.steps button{p
 #lbar{position:fixed;left:12px;bottom:12px;z-index:60;max-width:min(520px,70vw);background:#1f2430;color:#fff;border-radius:12px;padding:10px 14px;font-size:15px;display:grid;gap:4px;box-shadow:0 8px 24px rgba(0,0,0,.25)}#lbar span{opacity:.85}#lbar.hot span:first-of-type{opacity:1;color:#ffe08a;font-weight:700}@media(prefers-reduced-motion:reduce){.fresh{animation:none;outline:3px solid #e0a800}}
 
 .sub{min-height:2.6em;display:flex;align-items:center;justify-content:center;text-align:center;background:#1f2430;color:#fff;font-size:1.15rem;line-height:1.4;padding:.35em .8em;border-radius:0 0 12px 12px;margin-top:-4px}
+.chat .log{max-height:min(460px,55vh);overflow:auto;padding:6px 2px}.chat .in{display:flex;gap:8px;align-items:flex-end;margin-top:8px}.chat textarea{flex:1;min-height:64px}.chat .in button{white-space:nowrap}.chat .bub .row{gap:6px;margin-top:8px;flex-wrap:wrap}.chat .bub button{font-size:14px;padding:6px 10px}
+.chat .bub.me{background:var(--panel);border:1px solid var(--line)}

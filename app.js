@@ -98,12 +98,32 @@
     var h2 = setInterval(function () { if (!document.contains(v)) return clearInterval(h2); if (subs) fr.forEach(function (f) { var b = v.querySelector('[data-sub="' + f.dataset.vid + '"]'), L = subs[f.dataset.vid], t = (W[f.dataset.vid] || {}).l; if (!b || !L) return; var c = L.filter(function (x) { return t >= x[0] && t < x[1] + .3; }).pop(); b.textContent = c ? c[2] : ''; b.hidden = false; }); }, 200);
     var h = setInterval(draw, 1000); draw();
   }
+  /* 學習單裡的 AI 對話（st.s.chat）：同一步驟的對話接續；onPick(第幾個, 文字, 你問的話) 有給就出現「放到概念」鈕 */
+  function chat(v, box, st, onPick) {
+    var L = [], key = 'x';
+    box.innerHTML = '<section class="mix chat"><h3>💬 AI 對話（Gemini）</h3><div class="log" aria-live="polite"></div><div class="in"><textarea maxlength="1500" placeholder="想問什麼就打在這裡，可以一直追問、請它改" aria-label="問 AI"></textarea><button class="main" type="button">送出</button></div><div class="err1"></div></section>';
+    var log = box.querySelector('.log'), t = box.querySelector('textarea'), b = box.querySelector('.in button'), er = box.querySelector('.err1');
+    function draw() {
+      if (!document.contains(box)) return; var wait = L.length && !qa[L[L.length - 1].id], k = L.map(function (q) { return q.id + (qa[q.id] ? 1 : 0); }).join();
+      b.disabled = !!wait; b.textContent = wait ? '想一下…' : '送出'; if (k === key) return; key = k;
+      log.innerHTML = L.length ? L.map(function (q) { var a = qa[q.id]; return '<div class="bub me">' + esc(q.m) + '</div><div class="bub ai">' + esc(a ? (a.text || a.err) : '想一下…') + (a && a.text && onPick ? '<div class="row">' + [1, 2, 3].map(function (i) { return '<button type="button" data-p="' + i + '" data-id="' + q.id + '">放到概念 ' + i + '</button>'; }).join('') + '</div>' : '') + '</div>'; }).join('') : '<div class="bub ai">從這裡開始。想到什麼就問什麼，回答不滿意就請我改。請不要輸入自己或別人的姓名、電話。</div>';
+      log.querySelectorAll('[data-p]').forEach(function (x) { x.onclick = function () { var q = L.filter(function (y) { return y.id === x.dataset.id; })[0]; onPick(+x.dataset.p - 1, qa[q.id].text, q.m); x.textContent = '✓ 已放到概念 ' + x.dataset.p; }; }); log.scrollTop = log.scrollHeight;
+    }
+    function send() {
+      var m = t.value.trim(); if (!m || b.disabled) return; if (!(cons && cons.agree)) { er.innerHTML = '<div class="msg bad">請先完成說明與同意書。</div>'; return; }
+      er.innerHTML = ''; b.disabled = true; var o = { k: 'chat', s: st.k, m: m }; ask(o).then(function (id) { o.id = id; L.push(o); t.value = ''; draw(); }).catch(function (e) { b.disabled = false; er.innerHTML = '<div class="msg bad" role="alert">送不出去：' + esc(em(e)) + '</div>'; });
+    }
+    b.onclick = send; t.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
+    t.oninput = function (e) { e.stopPropagation(); };
+    D.get('lamp/q/' + code).then(function (q) { q = q || {}; L = Object.keys(q).sort().map(function (id) { var x = j(q[id]) || {}; x.id = id; return x; }).filter(function (x) { return x.k === 'chat' && x.s === st.k; }); key = 'x'; draw(); });
+    onImg = draw; draw();
+  }
   var VIEW = {
     form: function (v, st) {
       var d = S[st.k] || {}; plain(v, st, st.s.q.map(function (q) { return '<div class="q" role="radiogroup"><b>' + txt(q.q) + '</b>' + q.o.map(function (o) { return '<div><label><input type="radio" name="' + q.k + '" value="' + esc(o) + '" ' + (d[q.k] === o ? 'checked' : '') + '> ' + txt(o) + '</label></div>'; }).join('') + '</div>'; }).join(''));
       fnext(v, st, function () { var x = {}; st.s.q.forEach(function (q) { var c = v.querySelector('[name="' + q.k + '"]:checked'); if (!c) throw '還有題目沒選。'; x[q.k] = c.value; }); return x; });
     },
-    note: function (v, st) { plain(v, st, ''); fnext(v, st, function () { return {}; }); },
+    note: function (v, st) { plain(v, st, st.s.chat ? '<div class="cb"></div>' : ''); if (st.s.chat) chat(v, v.querySelector('.cb'), st); fnext(v, st, function () { return {}; }); },
     video: function (v, st) {
       plain(v, st, (st.s.videos || []).map(function (x) { return '<h3>' + txt(x.t) + '</h3><iframe class="video" loading="lazy" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(x.id) + '?cc_load_policy=1&hl=zh-TW&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '" data-vid="' + esc(x.id) + '" title="' + esc(x.t) + '" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><div class="sub" data-sub="' + esc(x.id) + '" aria-live="off"></div><p class="small"><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + encodeURIComponent(x.id) + '">看不到影片就點這裡</a></p>'; }).join('') + (st.s.mp4 ? '<video class="video" data-vid="mp4" controls playsinline src="' + esc(st.s.mp4) + '"><track kind="subtitles" srclang="zh-Hant" label="中文" src="' + esc(st.s.vtt || '') + '" default></video>' : ''));
       fnext(v, st, function () { return {}; }); if (st.s.must) watch(v, st);
@@ -115,8 +135,9 @@
     },
     texts: function (v, st) {
       var d = S[st.k] || { a: ['', '', ''], pick: 0 }, to;
-      plain(v, st, '<p><label>你用的提示詞（貼最後一次的）<textarea id="pr" maxlength="2000">' + esc(d.pr || '') + '</textarea></label></p>' + [0, 1, 2].map(function (i) { return '<div class="q"><label><b>文本概念 ' + (i + 1) + (i ? '（選填）' : '') + '</b><textarea class="tx" maxlength="4000" placeholder="把生成的文字貼在這裡">' + esc(d.a[i] || '') + '</textarea></label><label><input type="radio" name="pk" value="' + i + '" ' + (d.pick === i ? 'checked' : '') + '> 這篇最滿意</label></div>'; }).join(''));
+      plain(v, st, (st.s.chat ? '<div class="cb"></div>' : '') + '<p><label>你用的提示詞（貼最後一次的）<textarea id="pr" maxlength="2000">' + esc(d.pr || '') + '</textarea></label></p>' + [0, 1, 2].map(function (i) { return '<div class="q"><label><b>文本概念 ' + (i + 1) + (i ? '（選填）' : '') + '</b><textarea class="tx" maxlength="4000" placeholder="把生成的文字貼在這裡">' + esc(d.a[i] || '') + '</textarea></label><label><input type="radio" name="pk" value="' + i + '" ' + (d.pick === i ? 'checked' : '') + '> 這篇最滿意</label></div>'; }).join(''));
       function get() { return { pr: v.querySelector('#pr').value, a: [].map.call(v.querySelectorAll('.tx'), function (t) { return t.value; }), pick: +((v.querySelector('[name=pk]:checked') || {}).value || 0) }; }
+      if (st.s.chat) chat(v, v.querySelector('.cb'), st, function (i, text, m) { v.querySelectorAll('.tx')[i].value = text.slice(0, 4000); v.querySelector('#pr').value = m; v.querySelectorAll('[name=pk]')[i].checked = true; v.oninput(); });
       v.oninput = function () { clearTimeout(to); to = setTimeout(function () { var x = get(); x.done = !!d.done; save(st.k, x); }, 1500); };
       fnext(v, st, function () { clearTimeout(to); var x = get(); if (!x.pr.trim()) throw '請貼上你的提示詞。'; if (!(x.a[x.pick] || '').trim()) throw '選為最滿意的那篇還是空的。'; return x; });
     },
