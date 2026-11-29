@@ -8,7 +8,7 @@ window.LAMP_IMAGES = function (ctx, v, st) {
   ctx.plain(v, st, '<div class="missions" id="ms"></div>' +
     (P || !concept ? '' : '<section class="mix"><h3>📝 你選的文本概念</h3><p class="small">點一句，就放進提示詞。</p><div class="chips">' + concepts.map(function (x) { return '<button type="button" class="ch" data-add="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div></section>') +
     '<section class="mix"><h3>🧪 燈具調色盤 <button type="button" id="dice">🎲 幫我抽一組</button></h3>' + M.map(function (m, i) { return '<div class="mixrow m' + (i + 1) + '"><b>' + esc(m.n) + '</b><div class="chips">' + m.o.map(function (o) { return '<button type="button" class="ch" data-m="' + esc(m.n) + '" data-o="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div></div>'; }).join('') + '</section>' +
-    '<p><label><b>圖像提示詞</b>（可以自己改）<textarea id="pr" maxlength="1200">' + esc(d.pr || '') + '</textarea></label></p><div class="row"><label>比例 <select id="ar" style="width:auto">' + ['1:1', '4:3', '3:4', '16:9', '9:16'].map(function (x) { return '<option>' + x + '</option>'; }).join('') + '</select></label><button class="main" id="gen">✨ 生成一張</button>' + (P ? '' : '<button id="pk" hidden>🥊 兩張 PK</button>') + '</div><div class="quota" id="left"></div><div class="err0"></div><div id="duel"></div><div class="imgs" id="im"></div>');
+    '<p><label><b>圖像提示詞</b>（可以自己改）<textarea id="pr" maxlength="1200">' + esc(d.pr || '') + '</textarea></label></p><div class="row"><label>比例 <select id="ar" style="width:auto">' + ['1:1', '4:3', '3:4', '16:9', '9:16'].map(function (x) { return '<option>' + x + '</option>'; }).join('') + '</select></label><button class="main" id="gen">✨ 生成一張</button>' + (P ? '' : '<button id="pk" hidden>🥊 兩張 PK</button>') + '</div><div class="quota" id="left"></div><div id="rq"></div><div class="err0"></div><div id="duel"></div><div class="imgs" id="im"></div>');
   var gen = v.querySelector('#gen'), pr = v.querySelector('#pr');
   function compose() { var k = M.map(function (m) { return sel[m.n] ? m.n + '：' + sel[m.n] : ''; }).filter(Boolean).join('，'); return k ? '一盞居家燈具。' + k + '。' : ''; }
   function chips() { v.querySelectorAll('[data-m]').forEach(function (b) { var on = sel[b.dataset.m] === b.dataset.o; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
@@ -42,13 +42,21 @@ window.LAMP_IMAGES = function (ctx, v, st) {
       var pk = v.querySelector('#pk'); if (pk) pk.hidden = list.filter(function (x) { return x.img; }).length < 2;
       v.querySelectorAll('[name=ip]').forEach(function (r) { r.onchange = function () { setPick(r.value); }; });
     }).catch(function () {});
-    D.get('lamp/usage/' + code).then(function (u) {
-      u = u || {}; var dc = cfg.dayImg || 10, tc = cfg.totalImg || 20, t = new Date(Date.now() + 288e5).toISOString().slice(0, 10), dn = (u.day || {})[t] || 0, tn = u.img || 0; full = dn >= dc || tn >= tc;
+    Promise.all([D.get('lamp/usage/' + code), D.get('lamp/extra/' + code), D.get('lamp/req/' + code)]).then(function (r) {
+      var u = r[0] || {}, x = r[1] || {}, rq = r[2], t = new Date(Date.now() + 288e5).toISOString().slice(0, 10), dc = (cfg.dayImg || 10) + ((x.day || {})[t] || 0), tc = (cfg.totalImg || 20) + (x.total || 0), dn = (u.day || {})[t] || 0, tn = u.img || 0; full = dn >= dc || tn >= tc;
       var e = v.querySelector('#left'); if (e) e.innerHTML = '<span>今天還可以生 <b>' + Math.max(0, Math.min(dc - dn, tc - tn)) + '</b> 張</span><span>全部還剩 <b>' + Math.max(0, tc - tn) + '</b> 張</span>';
+      reqBox(rq, Math.min(dc - dn, tc - tn));
       if (full) { gen.disabled = true; gen.textContent = '已到上限'; }
     }).catch(function () {});
   }
-  ctx.onImg(draw); draw();
+  var reqState = '';
+  function reqBox(rq, left) {
+    var b = v.querySelector('#rq'), key = JSON.stringify(rq || 0) + (left <= 2); if (!b || reqState === key) return; reqState = key;
+    if (rq && rq.st === 'wait') { b.innerHTML = '<div class="msg ok">📨 加開申請已送出，等老師回覆。</div>'; return; }
+    b.innerHTML = (rq && rq.st === 'no' ? '<div class="msg bad">上次的申請沒有通過' + (rq.note ? '：' + esc(rq.note) : '') + '</div>' : rq && rq.st === 'yes' ? '<div class="msg ok">🎉 老師幫你加了 ' + (+rq.add || 0) + ' 張</div>' : '') + (left <= 2 ? '<details><summary>快用完了？申請加開</summary><p><label>為什麼需要多生幾張<input type="text" id="why" maxlength="150" placeholder="例：還差一張想比較材質"></label></p><button id="sendrq">送出申請</button><div class="err1"></div></details>' : '');
+    var s = v.querySelector('#sendrq'); if (s) s.onclick = function () { var w = v.querySelector('#why').value.trim(); if (w.length < 4) { v.querySelector('.err1').textContent = '請寫一句理由。'; return; } s.disabled = true; D.set('lamp/req/' + code, { st: 'wait', why: w, t: Date.now() }).then(draw).catch(function (e) { s.disabled = false; v.querySelector('.err1').textContent = '送不出去：' + em(e); }); };
+  }
+  ctx.onImg(draw); draw(); D.on('lamp/req/' + code, function () { draw(); });
   gen.onclick = function () {
     var m = pr.value.trim(), e0 = v.querySelector('.err0');
     if (m.length < 4) { e0.innerHTML = '<div class="msg bad">先點幾個調色盤，或自己描述一下燈的樣子。</div>'; return; }
