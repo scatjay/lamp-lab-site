@@ -46,9 +46,11 @@
   function fail(v, m) { v.querySelector('.err').innerHTML = '<div class="msg bad" role="alert">' + esc(m) + '</div>'; }
   function timer(v, st) {
     if (!st.s.min) return; var el = document.createElement('div'), k = 'lamp_t_' + code + '_' + st.k, t0 = 0; el.className = 'timer'; v.prepend(el); try { t0 = +localStorage.getItem(k) || 0; } catch (e) {}
+    function go() { t0 = Date.now(); try { localStorage.setItem(k, t0); } catch (e) {} ev('timer', st.s.min); }
+    if (!t0 && st.s.auto) go();   // 這一步設成自動：一進來就開始倒數
     function draw() {
       if (!t0) { el.innerHTML = '<span>這一步約 ' + st.s.min + ' 分鐘</span><button class="main">開始計時</button>'; el.querySelector('button').onclick = function () { t0 = Date.now(); try { localStorage.setItem(k, t0); } catch (e) {} ev('timer', st.s.min); tick = setInterval(draw, 500); draw(); }; return; }
-      var l = st.s.min * 60 - Math.floor((Date.now() - t0) / 1000); el.innerHTML = l > 0 ? '剩下 <b>' + Math.floor(l / 60) + ':' + ('0' + l % 60).slice(-2) + '</b>' : '<b>⏰ 時間到</b><span>請收尾，進到下一步</span>';
+      var l = st.s.min * 60 - Math.floor((Date.now() - t0) / 1000), lk = st.s.lock && !(S[st.k] || {}).done, g = v.querySelector('.go'); el.innerHTML = l > 0 ? '剩下 <b>' + Math.floor(l / 60) + ':' + ('0' + l % 60).slice(-2) + '</b>' + (lk ? '<span>至少玩滿 ' + st.s.min + ' 分鐘，才能按下一步</span>' : '') : lk ? '<b>✓ 可以按下一步了</b><span>想多玩一下也可以</span>' : '<b>⏰ 時間到</b><span>請收尾，進到下一步</span>'; if (lk && g && !me.admin) g.disabled = l > 0;
     }
     draw(); if (t0) tick = setInterval(draw, 500);
   }
