@@ -94,6 +94,8 @@
       if (!me.admin) g.disabled = !ok;
       p.textContent = ok ? '✓ 影片看完了，可以按下一步。' : '要把影片看完才能按下一步：' + fr.map(function (f, i) { var o = W[f.dataset.vid]; return (fr.length > 1 ? '第 ' + (i + 1) + ' 支 ' : '已看 ') + (o && o.d ? Math.min(100, Math.floor(o.s / o.d / .9 * 100)) + '%' : '還沒播'); }).join('，') + '（快轉跳過的不算）' + (me.admin ? '　※管理者不鎖' : '');
     }
+    var subs = null; fetch('media/subs_zh.json').then(function (r) { return r.json(); }).then(function (x) { subs = x; }).catch(function () {});
+    var h2 = setInterval(function () { if (!document.contains(v)) return clearInterval(h2); if (subs) fr.forEach(function (f) { var b = v.querySelector('[data-sub="' + f.dataset.vid + '"]'), L = subs[f.dataset.vid], t = (W[f.dataset.vid] || {}).l; if (!b || !L) return; var c = L.filter(function (x) { return t >= x[0] && t < x[1] + .3; }).pop(); b.textContent = c ? c[2] : ''; b.hidden = false; }); }, 200);
     var h = setInterval(draw, 1000); draw();
   }
   var VIEW = {
@@ -103,7 +105,7 @@
     },
     note: function (v, st) { plain(v, st, ''); fnext(v, st, function () { return {}; }); },
     video: function (v, st) {
-      plain(v, st, (st.s.videos || []).map(function (x) { return '<h3>' + txt(x.t) + '</h3><iframe class="video" loading="lazy" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(x.id) + '?cc_load_policy=1&hl=zh-TW&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '" data-vid="' + esc(x.id) + '" title="' + esc(x.t) + '" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><p class="small"><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + encodeURIComponent(x.id) + '">看不到影片就點這裡</a></p>'; }).join('') + (st.s.mp4 ? '<video class="video" data-vid="mp4" controls playsinline src="' + esc(st.s.mp4) + '"><track kind="subtitles" srclang="zh-Hant" label="中文" src="' + esc(st.s.vtt || '') + '" default></video>' : ''));
+      plain(v, st, (st.s.videos || []).map(function (x) { return '<h3>' + txt(x.t) + '</h3><iframe class="video" loading="lazy" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(x.id) + '?cc_load_policy=1&hl=zh-TW&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '" data-vid="' + esc(x.id) + '" title="' + esc(x.t) + '" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><div class="sub" data-sub="' + esc(x.id) + '" aria-live="off"></div><p class="small"><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + encodeURIComponent(x.id) + '">看不到影片就點這裡</a></p>'; }).join('') + (st.s.mp4 ? '<video class="video" data-vid="mp4" controls playsinline src="' + esc(st.s.mp4) + '"><track kind="subtitles" srclang="zh-Hant" label="中文" src="' + esc(st.s.vtt || '') + '" default></video>' : ''));
       fnext(v, st, function () { return {}; }); if (st.s.must) watch(v, st);
     },
     gallery: function (v, st) {
