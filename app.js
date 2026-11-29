@@ -85,7 +85,7 @@
     },
     gallery: function (v, st) {
       var h = '<p class="small">讀取中…</p>'; plain(v, st, '<div class="imgs" id="gl">' + h + '</div><p class="small" id="gc"></p>');
-      fetch('refs/refs.json?v=8').then(function (r) { return r.json(); }).then(function (L) { v.querySelector('#gl').innerHTML = L.map(function (x) { return '<figure><img loading="lazy" src="refs/' + esc(x.file) + '" alt="' + esc(x.name) + '"><figcaption><b>' + esc(x.name) + '</b><br>' + esc([x.type, x.light].filter(Boolean).join('・')) + (x.note ? '<br>' + esc(x.note) : '') + '<br><span class="small">' + esc(x.credit) + '・<a target="_blank" rel="noopener" href="' + esc(x.source) + '">' + esc(x.license) + '</a></span></figcaption></figure>'; }).join(''); }).catch(function () { v.querySelector('#gl').innerHTML = '<p>參考圖還沒放上來。</p>'; });
+      fetch('refs/refs.json?v=9').then(function (r) { return r.json(); }).then(function (L) { v.querySelector('#gl').innerHTML = L.map(function (x) { return '<figure><img loading="lazy" src="refs/' + esc(x.file) + '" alt="' + esc(x.name) + '"><figcaption><b>' + esc(x.name) + '</b><br>' + esc([x.type, x.light].filter(Boolean).join('・')) + (x.note ? '<br>' + esc(x.note) : '') + '<br><span class="small">' + esc(x.credit) + '・<a target="_blank" rel="noopener" href="' + esc(x.source) + '">' + esc(x.license) + '</a></span></figcaption></figure>'; }).join(''); }).catch(function () { v.querySelector('#gl').innerHTML = '<p>參考圖還沒放上來。</p>'; });
       fnext(v, st, function () { return {}; });
     },
     texts: function (v, st) {
@@ -98,7 +98,7 @@
     images: function (v, st) { LAMP_IMAGES({ C: C, cfg: cfg, S: S, code: code, plain: plain, fnext: fnext, save: save, ev: ev, ask: ask, qa: function () { return qa; }, onImg: function (f) { onImg = f; } }, v, st); },
     sheet: function (v, st) {
       var d = S[st.k] || {}, pick = (S[st.s.from] || {}).pick, src = qa[pick] && qa[pick].img, busy = false;
-      plain(v, st, '<div class="duel"><section class="mix"><h3>📐 透視圖</h3><p class="small">白底、一盞燈、斜上方看。看得清楚造型和材質。</p><button class="main" data-g="persp">用選定的燈生成</button><div data-o="persp"></div></section><section class="mix"><h3>📏 三視圖</h3><p class="small">正視、側視、俯視加斜角。要先有透視圖。</p><button class="main" data-g="three">用透視圖生成</button><div data-o="three"></div></section></div><section class="mix"><h3>你選定的燈</h3>' + (src ? '<img alt="選定的燈" src="' + esc(src) + '" style="width:220px;max-width:100%;border-radius:8px">' : '還沒有選定的圖') + '</section><div class="quota" id="left"></div><div class="err0"></div>');
+      plain(v, st, '<div class="duel"><section class="mix"><h3>📐 透視圖</h3><p class="small">白底、一盞燈、斜上方看。看得清楚造型和材質。</p><button class="main" data-g="persp">用選定的燈生成</button><div data-o="persp"></div></section><section class="mix"><h3>📏 三視圖</h3><p class="small">正視、側視、俯視加斜角。要先有透視圖。</p><button class="main" data-g="three">用透視圖生成</button><div data-o="three"></div></section></div><section class="mix"><h3>你選定的燈</h3>' + (src ? '<img alt="選定的燈" src="' + esc(src) + '" style="width:220px;max-width:100%;border-radius:8px">' : '還沒有選定的圖') + '</section><div class="quota" id="left"></div><div class="err0"></div><p><a class="btn" target="_blank" rel="noopener" href="sheets.html">看圖面範例</a></p>');
       function last(q, mode, okOnly) { return Object.keys(q).sort().reverse().filter(function (id) { var x = j(q[id]) || {}; return x.mode === mode && (!okOnly || (qa[id] && qa[id].img)); })[0]; }
       function draw() {
         if (!v.querySelector('[data-g]')) return;

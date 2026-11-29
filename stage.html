@@ -8,18 +8,18 @@ nav button{font:inherit;font-size:16px;border:0;border-radius:999px;padding:8px 
 iframe{width:100%;height:100%;border:0;border-radius:10px;background:#fff;min-width:0}iframe[hidden]{display:none}
 #g iframe{grid-row:1}
 </style></head><body>
-<nav><b>💡 燈具實驗</b><button data-v="both">前台＋後台</button><button data-v="f">前台</button><button data-v="a">後台</button><button data-v="m">教學影片</button><button id="r">↻ 重新載入</button></nav>
-<div id="g"><iframe id="f" title="學習單前台"></iframe><iframe id="a" title="後台"></iframe><iframe id="m" title="教學影片" hidden></iframe></div>
+<nav><b>💡 燈具實驗</b><button data-v="both">前台＋後台</button><button data-v="f">前台</button><button data-v="a">後台</button><button data-v="s">圖面集</button><button data-v="m">教學影片</button><button id="r">↻ 重新載入</button></nav>
+<div id="g"><iframe id="f" title="學習單前台"></iframe><iframe id="a" title="後台"></iframe><iframe id="s" title="圖面集" hidden></iframe><iframe id="m" title="教學影片" hidden></iframe></div>
 <script>
 (function () {
   var q = /[?&]mock=1/.test(location.search) ? '&mock=1&as=demo@example.com' : '', g = document.getElementById('g'), E = function (i) { return document.getElementById(i); };
   E('f').src = 'index.html?live=1' + q; E('a').src = 'admin.html?live=1' + q;
   /* 切換只藏顯，不重新載入，所以不會閃也不會掉位置 */
-  function view(v) { if (!/^(both|f|a|m)$/.test(v)) v = 'both'; if (v === 'm' && !E('m').src) E('m').src = 'media/step3.mp4'; g.className = v === 'both' ? 'both' : ''; ['f', 'a', 'm'].forEach(function (i) { E(i).hidden = !(v === i || v === 'both' && i !== 'm'); }); document.querySelectorAll('[data-v]').forEach(function (b) { b.className = b.dataset.v === v ? 'on' : ''; }); if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); }
+  function view(v) { if (!/^(both|f|a|s|m)$/.test(v)) v = 'both'; if (v === 'm' && !E('m').src) E('m').src = 'media/step3.mp4'; if (v === 's' && !E('s').src) E('s').src = 'sheets.html'; g.className = v === 'both' ? 'both' : ''; ['f', 'a', 's', 'm'].forEach(function (i) { E(i).hidden = !(v === i || v === 'both' && /f|a/.test(i)); }); document.querySelectorAll('[data-v]').forEach(function (b) { b.className = b.dataset.v === v ? 'on' : ''; }); if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); }
   document.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { view(b.dataset.v); }; });
   E('r').onclick = function () { ['f', 'a'].forEach(function (i) { E(i).contentWindow.location.reload(); }); };
   addEventListener('hashchange', function () { view(location.hash.slice(1)); });
-  addEventListener('keydown', function (e) { var v = { 1: 'both', 2: 'f', 3: 'a', 4: 'm' }[e.key]; if (v && !(v === 'm' && document.querySelector('[data-v=m]').hidden)) view(v); });
+  addEventListener('keydown', function (e) { var v = { 1: 'both', 2: 'f', 3: 'a', 4: 's', 5: 'm' }[e.key]; if (v) view(v); });
   /* 助理可遠端切換：stageView('f')、前台跳步驟 stageStep('m2') */
   window.stageView = view; window.stageStep = function (k) { var d = E('f').contentDocument, b = [].filter.call(d.querySelectorAll('nav.steps button'), function (x, i) { return x.textContent.indexOf(k) >= 0; })[0]; if (b) b.click(); return !!b; };
   window.stageTab = function (t) { var b = E('a').contentDocument.querySelector('[data-t="' + t + '"]'); if (b) b.click(); return !!b; };
