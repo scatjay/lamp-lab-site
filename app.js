@@ -1,0 +1,114 @@
+(function () {
+  var A = document.getElementById('app'), D = LAMP.D, esc = LAMP.esc, txt = LAMP.txt, me, C, cfg, code, S = {}, cons, cur = 0, tick, coachOn, qa = {}, steps = [], turns = [], onImg = null;
+  function j(s) { try { return JSON.parse(s); } catch (e) { return null; } }
+  function em(e) { return e.code || e.message; }
+  LAMP.gate(A, { title: '燈具設計學習單', ready: function (u) {
+    me = u; code = u.code; document.getElementById('who').textContent = u.email + (code ? '・' + code : '');
+    var o = document.getElementById('out'); o.hidden = false; o.onclick = LAMP.signOut; document.getElementById('adm').hidden = !u.admin;
+    if (!code) { A.innerHTML = '<div class="card"><p>你是後台管理者，沒有學習單編號。</p><a class="btn main" href="admin.html">開後台</a></div>'; return; }
+    Promise.all([D.get('lamp/cfg'), D.get('lamp/u/' + code), D.get('lamp/consent/' + code), D.get('lamp/grp/' + code)]).then(function (r) {
+      cfg = r[0] || {}; C = j(cfg.content) || {}; var u0 = r[1] || {}; Object.keys(u0).forEach(function (k) { S[k] = j(u0[k]); }); cons = r[2];
+      var g = r[3] || cfg.coach || 'on'; coachOn = g !== 'none' && g !== 'off'; D.on('lamp/a/' + code, function (v) { qa = v || {}; if (onImg) onImg(); drawCoach(); }); boot();
+    }).catch(function (e) { A.innerHTML = '<div class="msg bad">讀取失敗：' + esc(em(e)) + '</div>'; });
+  } });
+  function boot() {
+    if (!cfg.open && !me.admin) { A.innerHTML = '<div class="card"><h2>還沒開放</h2><p>實驗時間到了老師會打開。</p></div>'; return; }
+    if (cons && cons.withdrawn) { A.innerHTML = '<div class="card"><h2>你已退出這次研究</h2><p>不會再收集你的資料。' + txt(C.withdrawNote || '') + '</p></div>'; return; }
+    steps = [{ k: 'consent', t: '說明與同意書', f: vConsent }].concat((C.steps || []).map(function (s) { return { k: s.k, t: s.t, s: s, f: VIEW[s.type] }; })).concat([{ k: 'end', t: '完成', f: vEnd }]);
+    for (cur = 0; cur < steps.length - 1 && fin(steps[cur]); cur++);
+    if (coachOn) mkCoach(); show();
+  }
+  function fin(st) { return st.k === 'consent' ? !!(cons && cons.agree) : st.k !== 'end' && !!(S[st.k] && S[st.k].done); }
+  function reach(i) { for (var n = 0; n < i; n++) if (!fin(steps[n])) return false; return true; }
+  function save(k, v) { S[k] = v; v.t = Date.now(); return D.set('lamp/u/' + code + '/' + k, JSON.stringify(v)); }
+  function ev(n, x) { if (cons && cons.agree) D.set('lamp/ev/' + code + '/' + Date.now() + '_' + Math.floor(Math.random() * 1e4), JSON.stringify({ n: n, s: steps[cur].k, x: x || '' })).catch(function () {}); }
+  function show() {
+    clearInterval(tick); onImg = null; var st = steps[cur];
+    A.innerHTML = (cfg.approved ? '' : '<div class="draft">🧪 試用版：同意書與內容還沒核准，現在不能收正式資料。</div>') + '<nav class="steps" aria-label="步驟">' + steps.map(function (s, i) { return '<button data-i="' + i + '" class="' + (i === cur ? 'cur' : fin(s) ? 'fin' : '') + '" ' + (reach(i) ? '' : 'disabled') + '>' + (fin(s) ? '✓ ' : '') + esc(s.t) + '</button>'; }).join('') + '</nav><div id="v"></div>';
+    A.querySelectorAll('nav button').forEach(function (b) { b.onclick = function () { cur = +b.dataset.i; show(); }; }); st.f(document.getElementById('v'), st); window.scrollTo(0, 0);
+  }
+  function next() { cur = Math.min(cur + 1, steps.length - 1); ev('enter', steps[cur].k); show(); }
+  function fail(v, m) { v.querySelector('.err').innerHTML = '<div class="msg bad" role="alert">' + esc(m) + '</div>'; }
+  function timer(v, st) {
+    if (!st.s.min) return; var el = document.createElement('div'), k = 'lamp_t_' + code + '_' + st.k, t0 = 0; el.className = 'timer'; v.prepend(el); try { t0 = +localStorage.getItem(k) || 0; } catch (e) {}
+    function draw() {
+      if (!t0) { el.innerHTML = '<span>這一步約 ' + st.s.min + ' 分鐘</span><button class="main">開始計時</button>'; el.querySelector('button').onclick = function () { t0 = Date.now(); try { localStorage.setItem(k, t0); } catch (e) {} ev('timer', st.s.min); tick = setInterval(draw, 500); draw(); }; return; }
+      var l = st.s.min * 60 - Math.floor((Date.now() - t0) / 1000); el.innerHTML = l > 0 ? '剩下 <b>' + Math.floor(l / 60) + ':' + ('0' + l % 60).slice(-2) + '</b>' : '<b>⏰ 時間到</b><span>請收尾，進到下一步</span>';
+    }
+    draw(); if (t0) tick = setInterval(draw, 500);
+  }
+  function vConsent(v) {
+    var c = C.consent || { sections: [], checks: [] }, ro = cons && cons.agree;
+    v.innerHTML = '<div class="card"><h1>' + txt(c.title) + '</h1>' + (c.meta || []).map(function (m) { return '<p class="small">' + txt(m[0]) + '：' + txt(m[1]) + '</p>'; }).join('') + '</div>' + c.sections.map(function (s, i) { return '<div class="card"><h2>' + (i + 1) + '. ' + txt(s.h) + '</h2>' + (s.p || []).map(function (p) { return '<p>' + txt(p) + '</p>'; }).join('') + (s.ul ? '<ul>' + s.ul.map(function (x) { return '<li>' + txt(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>'; }).join('') +
+      (ro ? '<div class="card"><div class="msg ok">你已同意（版本 ' + esc(cons.ver) + '，' + new Date(cons.t).toLocaleString('zh-TW') + '）</div><div class="row"><button class="main" id="n">繼續</button><button id="w">我要退出研究</button></div><div class="err"></div></div>'
+        : '<div class="card"><h2>我的決定</h2>' + c.checks.map(function (x) { return '<p><label><input type="checkbox" class="ck"> ' + txt(x) + '</label></p>'; }).join('') + '<p><label>簽名（打全名）<input type="text" id="nm" maxlength="30" autocomplete="name"></label></p><div class="row"><button class="main" id="y">我同意參加</button><button id="no">我不參加</button></div><div class="err"></div></div>');
+    if (ro) {
+      v.querySelector('#n').onclick = next; var w = v.querySelector('#w'), armed = false;
+      w.onclick = function () { if (!armed) { armed = true; w.textContent = '再按一次，確定退出'; setTimeout(function () { armed = false; w.textContent = '我要退出研究'; }, 6000); return; } D.set('lamp/consent/' + code + '/withdrawn', Date.now()).then(function () { cons.withdrawn = 1; boot(); }).catch(function (e) { fail(v, '沒有成功：' + em(e)); }); };
+      return;
+    }
+    v.querySelector('#no').onclick = function () { v.innerHTML = '<div class="card"><h2>謝謝你看完</h2><p>' + txt(c.decline || '不參加不會有任何影響，也沒有留下任何資料。可以直接關掉這一頁。') + '</p></div>'; };
+    v.querySelector('#y').onclick = function () {
+      var b = this, n = v.querySelector('#nm').value.trim(); if ([].some.call(v.querySelectorAll('.ck'), function (x) { return !x.checked; })) return fail(v, '還有沒勾的項目。'); if (n.length < 2) return fail(v, '請打上你的全名。');
+      b.disabled = true; var o = { agree: true, name: n, ver: c.ver || 'draft', t: Date.now() };
+      D.set('lamp/consent/' + code, o).then(function () { cons = o; next(); }).catch(function (e) { b.disabled = false; fail(v, '沒有存成功：' + em(e)); });
+    };
+  }
+  function head(st) { return '<h1>' + txt(st.s.title || st.t) + '</h1>' + (st.s.intro || []).map(function (p) { return '<p>' + txt(p) + '</p>'; }).join('') + (st.s.task ? '<p><b>任務：</b>' + txt(st.s.task) + '</p>' : '') + (st.s.link ? '<p><a class="btn" target="_blank" rel="noopener" href="' + esc(st.s.link[1]) + '">' + esc(st.s.link[0]) + '</a></p>' : ''); }
+  var foot = '<div class="row"><button class="main go">存好，下一步</button></div><div class="err"></div>';
+  function fnext(v, st, get) { v.querySelector('.go').onclick = function () { var b = this, x; try { x = get(); } catch (m) { return fail(v, typeof m === 'string' ? m : em(m)); } b.disabled = true; x.done = true; save(st.k, x).then(next).catch(function (e) { b.disabled = false; fail(v, '沒有存成功：' + em(e)); }); }; }
+  function plain(v, st, mid) { v.innerHTML = '<div class="card">' + head(st) + mid + foot + '</div>'; timer(v, st); }
+  var VIEW = {
+    form: function (v, st) {
+      var d = S[st.k] || {}; plain(v, st, st.s.q.map(function (q) { return '<div class="q" role="radiogroup"><b>' + txt(q.q) + '</b>' + q.o.map(function (o) { return '<div><label><input type="radio" name="' + q.k + '" value="' + esc(o) + '" ' + (d[q.k] === o ? 'checked' : '') + '> ' + txt(o) + '</label></div>'; }).join('') + '</div>'; }).join(''));
+      fnext(v, st, function () { var x = {}; st.s.q.forEach(function (q) { var c = v.querySelector('[name="' + q.k + '"]:checked'); if (!c) throw '還有題目沒選。'; x[q.k] = c.value; }); return x; });
+    },
+    note: function (v, st) { plain(v, st, ''); fnext(v, st, function () { return {}; }); },
+    video: function (v, st) {
+      plain(v, st, (st.s.videos || []).map(function (x) { return '<h3>' + txt(x.t) + '</h3><iframe class="video" loading="lazy" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(x.id) + '?cc_load_policy=1&hl=zh-TW" title="' + esc(x.t) + '" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><p class="small"><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + encodeURIComponent(x.id) + '">看不到影片就點這裡</a></p>'; }).join(''));
+      fnext(v, st, function () { return {}; });
+    },
+    gallery: function (v, st) {
+      var h = '<p class="small">讀取中…</p>'; plain(v, st, '<div class="imgs" id="gl">' + h + '</div><p class="small" id="gc"></p>');
+      fetch('refs/refs.json?v=1').then(function (r) { return r.json(); }).then(function (L) { v.querySelector('#gl').innerHTML = L.map(function (x) { return '<figure><img loading="lazy" src="refs/' + esc(x.file) + '" alt="' + esc(x.name) + '"><figcaption><b>' + esc(x.name) + '</b><br>' + esc([x.type, x.light].filter(Boolean).join('・')) + (x.note ? '<br>' + esc(x.note) : '') + '<br><span class="small">' + esc(x.credit) + '・<a target="_blank" rel="noopener" href="' + esc(x.source) + '">' + esc(x.license) + '</a></span></figcaption></figure>'; }).join(''); }).catch(function () { v.querySelector('#gl').innerHTML = '<p>參考圖還沒放上來。</p>'; });
+      fnext(v, st, function () { return {}; });
+    },
+    texts: function (v, st) {
+      var d = S[st.k] || { a: ['', '', ''], pick: 0 }, to;
+      plain(v, st, '<p><label>你用的提示詞（貼最後一次的）<textarea id="pr" maxlength="2000">' + esc(d.pr || '') + '</textarea></label></p>' + [0, 1, 2].map(function (i) { return '<div class="q"><label><b>文本概念 ' + (i + 1) + (i ? '（選填）' : '') + '</b><textarea class="tx" maxlength="4000" placeholder="把生成的文字貼在這裡">' + esc(d.a[i] || '') + '</textarea></label><label><input type="radio" name="pk" value="' + i + '" ' + (d.pick === i ? 'checked' : '') + '> 這篇最滿意</label></div>'; }).join(''));
+      function get() { return { pr: v.querySelector('#pr').value, a: [].map.call(v.querySelectorAll('.tx'), function (t) { return t.value; }), pick: +((v.querySelector('[name=pk]:checked') || {}).value || 0) }; }
+      v.oninput = function () { clearTimeout(to); to = setTimeout(function () { var x = get(); x.done = !!d.done; save(st.k, x); }, 1500); };
+      fnext(v, st, function () { clearTimeout(to); var x = get(); if (!x.pr.trim()) throw '請貼上你的提示詞。'; if (!(x.a[x.pick] || '').trim()) throw '選為最滿意的那篇還是空的。'; return x; });
+    },
+    images: function (v, st) { LAMP_IMAGES({ C: C, cfg: cfg, S: S, code: code, plain: plain, fnext: fnext, save: save, ev: ev, ask: ask, qa: function () { return qa; }, onImg: function (f) { onImg = f; } }, v, st); },
+    scale: function (v, st) {
+      var d = S[st.k] || {}, ar = C.arcs, ue = C.ueq, part = 'a', to;
+      var g = []; ar.items.forEach(function (q) { var z = g[g.length - 1]; if (!z || z.d !== q.d) g.push(z = { d: q.d, q: [] }); z.q.push(q); });
+      var arcs = '<div data-p="a"><h2>' + txt(ar.title) + '</h2>' + g.map(function (z, zi) { return '<section class="zone z' + (zi + 1) + '"><h3>' + esc(z.d) + '<span>' + z.q.length + ' 題</span></h3><div class="in">' + z.q.map(function (q) { var k = 'a' + q.n; return '<div class="q" data-k="' + k + '"><div>' + txt(q.q) + '</div><div class="scale s5" role="radiogroup">' + ar.labels.map(function (l, i) { return '<label><input type="radio" name="' + k + '" value="' + (i + 1) + '" ' + (d[k] === i + 1 ? 'checked' : '') + '>' + (i + 1) + '<span>' + esc(l) + '</span></label>'; }).join('') + '</div></div>'; }).join('') + '</div></section>'; }).join('') + '</div>';
+      var ueq = '<div data-p="u" hidden><h2>' + txt(ue.title) + '</h2><p>每題左右兩個相反的詞，選比較接近你感受的位置。0 是中間。</p><section class="zone z5"><h3>共 ' + ue.items.length + ' 題</h3><div class="in">' + ue.items.map(function (q, i) { var k = 'u' + (i + 1); return '<div class="q" data-k="' + k + '"><div class="poles"><span>' + txt(q[0]) + '</span><span>' + txt(q[1]) + '</span></div><div class="scale s7" role="radiogroup" aria-label="' + esc(q[0] + '到' + q[1]) + '">' + [-3, -2, -1, 0, 1, 2, 3].map(function (x) { return '<label><input type="radio" name="' + k + '" value="' + x + '" ' + (d[k] === x ? 'checked' : '') + '>' + x + '</label>'; }).join('') + '</div></div>'; }).join('') + '</div></section></div>';
+      plain(v, st, '<p class="msg ok">題目裡的「此AI生成工具」＝ <b>' + txt(st.s.tool) + '</b></p><div class="tabs"><button data-t="a"></button><button data-t="u"></button></div>' + arcs + ueq);
+      function get() { var x = {}; v.querySelectorAll('.q').forEach(function (q) { var c = q.querySelector(':checked'); if (c) x[q.dataset.k] = +c.value; }); return x; }
+      function tabs() { var x = get(), na = ar.items.filter(function (q) { return x['a' + q.n] !== undefined; }).length, nu = ue.items.filter(function (q, i) { return x['u' + (i + 1)] !== undefined; }).length; v.querySelectorAll('.tabs button').forEach(function (b) { var a = b.dataset.t === 'a'; b.className = b.dataset.t === part ? 'on' : ''; b.innerHTML = (a ? '① ' + esc(ar.short) + '<small>' + na + '／' + ar.items.length : '② ' + esc(ue.short) + '<small>' + nu + '／' + ue.items.length) + ' 題已填</small>'; }); v.querySelectorAll('[data-p]').forEach(function (p) { p.hidden = p.dataset.p !== part; }); v.querySelector('.go').textContent = part === 'a' ? '到第二份量表' : '存好，下一步'; return { a: na === ar.items.length, u: nu === ue.items.length }; }
+      function miss(p) { var x = get(), f = null, c = 0; v.querySelectorAll('[data-p=' + p + '] .q').forEach(function (q) { var m = x[q.dataset.k] === undefined; q.classList.toggle('miss', m); if (m) { c++; f = f || q; } }); if (f) { part = p; tabs(); f.scrollIntoView({ block: 'center' }); throw '還有 ' + c + ' 題沒填（左邊紅線的題目）。'; } }
+      v.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { part = b.dataset.t; tabs(); }; }); tabs();
+      v.onchange = function (e) { var q = e.target.closest('.q'); if (q) q.classList.remove('miss'); tabs(); clearTimeout(to); to = setTimeout(function () { var x = get(); x.done = !!d.done; save(st.k, x); }, 1500); };
+      fnext(v, st, function () { miss('a'); if (part === 'a') { part = 'u'; tabs(); v.querySelector('.tabs').scrollIntoView(); throw '第一份填完了，接著填第二份。'; } clearTimeout(to); miss('u'); return get(); });
+    }
+  };
+  function vEnd(v) { var h = 0, s = code + (cons && cons.t); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; v.innerHTML = '<div class="card"><h1>完成了，謝謝你</h1><p>你的完成碼：<b style="font-size:24px">' + h.toString(36).toUpperCase().slice(-6) + '</b></p><p>' + txt(C.endNote || '') + '</p></div>'; }
+  function ask(o) { var id = Date.now() + '_' + ('000000' + Math.floor(Math.random() * 1e6)).slice(-6); return D.set('lamp/q/' + code + '/' + id, JSON.stringify(o)).then(function () { return id; }); }
+  function mkCoach() {
+    if (document.getElementById('coach')) return; var d = document.createElement('div');
+    d.innerHTML = '<button id="coachBtn" class="main">💬 問智慧教練</button><div id="coach" hidden><div class="log" aria-live="polite"></div><div class="in"><textarea maxlength="400" placeholder="說說你現在想到哪" aria-label="跟教練說"></textarea><button class="main">送出</button></div></div>';
+    while (d.firstChild) document.body.appendChild(d.firstChild);
+    var box = document.getElementById('coach'), t = box.querySelector('textarea'), b = box.querySelector('.in button');
+    document.getElementById('coachBtn').onclick = function () { box.hidden = !box.hidden; if (!box.hidden) { drawCoach(); t.focus(); } };
+    D.get('lamp/q/' + code).then(function (q) { q = q || {}; turns = Object.keys(q).sort().map(function (id) { var x = j(q[id]) || {}; x.id = id; return x; }).filter(function (x) { return x.k === 'coach'; }); drawCoach(); });
+    function send() {
+      var m = t.value.trim(); if (!m) return; if (!(cons && cons.agree)) { turns.push({ id: 'x', m: m, loc: '請先完成第一步的說明與同意書，再來找我。' }); t.value = ''; drawCoach(); return; }
+      b.disabled = true; var o = { k: 'coach', s: steps[cur].k, m: m }; ask(o).then(function (id) { o.id = id; turns.push(o); t.value = ''; b.disabled = false; drawCoach(); }).catch(function (e) { b.disabled = false; turns.push({ id: 'x', m: m, loc: '送不出去：' + em(e) }); drawCoach(); });
+    }
+    b.onclick = send; t.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
+  }
+  function drawCoach() { var l = document.querySelector('#coach .log'); if (!l) return; l.innerHTML = '<div class="bub ai">' + esc(C.coachHello || '我是智慧教練。我會問你問題，幫你把想法想清楚，但不會替你寫。') + '</div>' + turns.map(function (q) { var a = qa[q.id]; return '<div class="bub me">' + esc(q.m) + '</div><div class="bub ai">' + esc(q.loc || (a ? (a.text || a.err) : '想一下…')) + '</div>'; }).join(''); l.scrollTop = l.scrollHeight; }
+})();
