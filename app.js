@@ -70,7 +70,7 @@
     },
     gallery: function (v, st) {
       var h = '<p class="small">讀取中…</p>'; plain(v, st, '<div class="imgs" id="gl">' + h + '</div><p class="small" id="gc"></p>');
-      fetch('refs/refs.json?v=5').then(function (r) { return r.json(); }).then(function (L) { v.querySelector('#gl').innerHTML = L.map(function (x) { return '<figure><img loading="lazy" src="refs/' + esc(x.file) + '" alt="' + esc(x.name) + '"><figcaption><b>' + esc(x.name) + '</b><br>' + esc([x.type, x.light].filter(Boolean).join('・')) + (x.note ? '<br>' + esc(x.note) : '') + '<br><span class="small">' + esc(x.credit) + '・<a target="_blank" rel="noopener" href="' + esc(x.source) + '">' + esc(x.license) + '</a></span></figcaption></figure>'; }).join(''); }).catch(function () { v.querySelector('#gl').innerHTML = '<p>參考圖還沒放上來。</p>'; });
+      fetch('refs/refs.json?v=6').then(function (r) { return r.json(); }).then(function (L) { v.querySelector('#gl').innerHTML = L.map(function (x) { return '<figure><img loading="lazy" src="refs/' + esc(x.file) + '" alt="' + esc(x.name) + '"><figcaption><b>' + esc(x.name) + '</b><br>' + esc([x.type, x.light].filter(Boolean).join('・')) + (x.note ? '<br>' + esc(x.note) : '') + '<br><span class="small">' + esc(x.credit) + '・<a target="_blank" rel="noopener" href="' + esc(x.source) + '">' + esc(x.license) + '</a></span></figcaption></figure>'; }).join(''); }).catch(function () { v.querySelector('#gl').innerHTML = '<p>參考圖還沒放上來。</p>'; });
       fnext(v, st, function () { return {}; });
     },
     texts: function (v, st) {
@@ -81,6 +81,20 @@
       fnext(v, st, function () { clearTimeout(to); var x = get(); if (!x.pr.trim()) throw '請貼上你的提示詞。'; if (!(x.a[x.pick] || '').trim()) throw '選為最滿意的那篇還是空的。'; return x; });
     },
     images: function (v, st) { LAMP_IMAGES({ C: C, cfg: cfg, S: S, code: code, plain: plain, fnext: fnext, save: save, ev: ev, ask: ask, qa: function () { return qa; }, onImg: function (f) { onImg = f; } }, v, st); },
+    sheet: function (v, st) {
+      var d = S[st.k] || {}, pick = (S[st.s.from] || {}).pick, src = qa[pick] && qa[pick].img, busy = false;
+      plain(v, st, '<div class="duel"><section class="mix"><h3>📐 透視圖</h3><p class="small">白底、一盞燈、斜上方看。看得清楚造型和材質。</p><button class="main" data-g="persp">用選定的燈生成</button><div data-o="persp"></div></section><section class="mix"><h3>📏 三視圖</h3><p class="small">正視、側視、俯視加斜角。要先有透視圖。</p><button class="main" data-g="three">用透視圖生成</button><div data-o="three"></div></section></div><section class="mix"><h3>你選定的燈</h3>' + (src ? '<img alt="選定的燈" src="' + esc(src) + '" style="width:220px;max-width:100%;border-radius:8px">' : '還沒有選定的圖') + '</section><div class="quota" id="left"></div><div class="err0"></div>');
+      function last(q, mode, okOnly) { return Object.keys(q).sort().reverse().filter(function (id) { var x = j(q[id]) || {}; return x.mode === mode && (!okOnly || (qa[id] && qa[id].img)); })[0]; }
+      function draw() {
+        if (!v.querySelector('[data-g]')) return;
+        D.get('lamp/q/' + code).then(function (q) {
+          q = q || {}; var ok = {}; if (!v.querySelector('[data-g]')) return;
+          ['persp', 'three'].forEach(function (m) { var id = last(q, m), a = id && qa[id], w = id && !a && Date.now() - (+id.split('_')[0]) < 180000, good = last(q, m, true), o = v.querySelector('[data-o=' + m + ']'), b = v.querySelector('[data-g=' + m + ']'); ok[m] = good; o.innerHTML = (w ? '<p>💡 繪製中，約 20 秒…</p>' : a && a.err ? '<div class="msg bad">' + esc(a.err) + '</div>' : '') + (good ? '<img alt="" src="' + esc(qa[good].img) + '" style="width:100%;margin-top:10px;border-radius:8px;background:#fff">' : ''); b.disabled = busy || w || (m === 'persp' ? !src : !ok.persp); b.textContent = good ? '再生成一次' : m === 'persp' ? '用選定的燈生成' : '用透視圖生成'; b.onclick = function () { busy = true; b.disabled = true; ask({ k: 'img', s: st.k, mode: m, ref: m === 'persp' ? pick : ok.persp, m: (S[st.s.from] || {}).pr || '燈具' }).then(function () { busy = false; draw(); }).catch(function (e) { busy = false; b.disabled = false; v.querySelector('.err0').innerHTML = '<div class="msg bad">送不出去：' + esc(em(e)) + '</div>'; }); }; });
+        });
+        Promise.all([D.get('lamp/usage/' + code), D.get('lamp/extra/' + code)]).then(function (r) { var u = r[0] || {}, x = r[1] || {}, e = v.querySelector('#left'); if (e) e.innerHTML = '<span>全部還可以生 <b>' + Math.max(0, (cfg.totalImg || 20) + (x.total || 0) - (u.img || 0)) + '</b> 張</span>'; });
+      }
+      onImg = draw; draw(); fnext(v, st, function () { return {}; });
+    },
     scale: function (v, st) {
       var d = S[st.k] || {}, ar = C.arcs, ue = C.ueq, part = 'a', to;
       var g = []; ar.items.forEach(function (q) { var z = g[g.length - 1]; if (!z || z.d !== q.d) g.push(z = { d: q.d, q: [] }); z.q.push(q); });
