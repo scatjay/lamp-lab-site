@@ -73,7 +73,9 @@
   }
   function head(st) { return '<h1>' + txt(st.s.title || st.t) + '</h1>' + (st.s.intro || []).map(function (p) { return '<p>' + txt(p) + '</p>'; }).join('') + (st.s.task ? '<p><b>任務：</b>' + txt(st.s.task) + '</p>' : '') + (st.s.link ? '<p><a class="btn" target="_blank" rel="noopener" href="' + esc(st.s.link[1]) + '">' + esc(st.s.link[0]) + '</a></p>' : ''); }
   var foot = '<div class="row"><button class="main go">存好，下一步</button></div><div class="err"></div>';
-  function fnext(v, st, get) { v.querySelector('.go').onclick = function () { var b = this, x; try { x = get(); } catch (m) { return fail(v, typeof m === 'string' ? m : em(m)); } b.disabled = true; x.done = true; save(st.k, x).then(next).catch(function (e) { b.disabled = false; fail(v, '沒有存成功：' + em(e)); }); }; }
+  /* 每次送出都留一版：第 1 次、第 2 次…（最多 9 版，滿了覆蓋第 9 版） */
+  function ver(k, x) { var n = 1; while (n < 9 && S[k + '_v' + n]) n++; return D.set('lamp/u/' + code + '/' + k + '_v' + n, JSON.stringify(x)).then(function () { S[k + '_v' + n] = x; }); }
+  function fnext(v, st, get) { v.querySelector('.go').onclick = function () { var b = this, x; try { x = get(); } catch (m) { return fail(v, typeof m === 'string' ? m : em(m)); } b.disabled = true; x.done = true; save(st.k, x).then(function () { return ver(st.k, x); }).then(next).catch(function (e) { b.disabled = false; fail(v, '沒有存成功：' + em(e)); }); }; }
   function plain(v, st, mid) { v.innerHTML = '<div class="card">' + head(st) + mid + foot + '</div>'; timer(v, st); }
   /* 影片要看完（實際播放累計 ≥ 90%）才能按下一步；快轉跳過的秒數不算。影片打不開（15 秒內沒有任何訊號）改成滿 min 分鐘放行 */
   function watch(v, st) {
@@ -161,10 +163,10 @@
         Promise.all([D.get('lamp/usage/' + code), D.get('lamp/extra/' + code)]).then(function (r) { var u = r[0] || {}, x = r[1] || {}, e = v.querySelector('#left'); if (e) e.innerHTML = '<span>全部還可以生 <b>' + Math.max(0, (cfg.totalImg || 20) + (x.total || 0) - (u.img || 0)) + '</b> 張</span>'; });
       }
       D.on('lamp/usage/' + code + '/q', function (x) { v._q = x; v.querySelectorAll('.qs').forEach(function (e) { e.textContent = LAMP.qtext(x); }); });
-      onImg = draw; draw(); fnext(v, st, function () { return { ps: po(), pick: pick || '', persp: cur2.persp || '', three: cur2.three || '', hist: (d.hist || []).concat([{ t: Date.now(), pick: pick || '', persp: cur2.persp || '', three: cur2.three || '' }]).slice(-20) }; });
+      onImg = draw; draw(); fnext(v, st, function () { var bx = v.querySelector('#ps'); if (bx && bx._big) D.set('lamp/poster/' + code, bx._big).catch(function () {}); return { ps: po(), pick: pick || '', persp: cur2.persp || '', three: cur2.three || '', hist: (d.hist || []).concat([{ t: Date.now(), pick: pick || '', persp: cur2.persp || '', three: cur2.three || '' }]).slice(-20) }; });
     },
     scale: function (v, st) {
-      var d = S[st.k] || {}, ar = C.arcs, ue = C.ueq, part = 'a', to;
+      var d = S[st.k] || {}, ar = C.arcs, ue = C.ueq, part = 'a', to, sec = d.sec || 0, born = Date.now(); function tot() { return Math.round(sec + (Date.now() - born) / 1000); }
       var g = []; ar.items.forEach(function (q) { var z = g[g.length - 1]; if (!z || z.d !== q.d) g.push(z = { d: q.d, q: [] }); z.q.push(q); });
       var arcs = '<div data-p="a"><h2>' + txt(ar.title) + '</h2>' + g.map(function (z, zi) { return '<section class="zone z' + (zi + 1) + '"><h3>' + esc(z.d) + '<span>' + z.q.length + ' 題</span></h3><div class="in">' + z.q.map(function (q) { var k = 'a' + q.n; return '<div class="q" data-k="' + k + '"><div>' + txt(q.q) + '</div><div class="scale s5" role="radiogroup">' + ar.labels.map(function (l, i) { return '<label><input type="radio" name="' + k + '" value="' + (i + 1) + '" ' + (d[k] === i + 1 ? 'checked' : '') + '>' + (i + 1) + '<span>' + esc(l) + '</span></label>'; }).join('') + '</div></div>'; }).join('') + '</div></section>'; }).join('') + '</div>';
       var ueq = '<div data-p="u" hidden><h2>' + txt(ue.title) + '</h2><p>每題左右兩個相反的詞，選比較接近你感受的位置。0 是中間。</p>' + [0, 9, 18].map(function (from, zi) { var part2 = ue.items.slice(from, from + 9); return '<section class="zone z' + (5 + zi) + '"><h3>第 ' + (from + 1) + '–' + (from + part2.length) + ' 題<span>共 ' + ue.items.length + ' 題</span></h3><div class="in">' + part2.map(function (q, n) { var i = from + n, k = 'u' + (i + 1); return '<div class="q" data-k="' + k + '"><div class="poles"><span>' + txt(q[0]) + '</span><span>' + txt(q[1]) + '</span></div><div class="scale s7" role="radiogroup" aria-label="' + esc(q[0] + '到' + q[1]) + '">' + [-3, -2, -1, 0, 1, 2, 3].map(function (x) { return '<label><input type="radio" name="' + k + '" value="' + x + '" ' + (d[k] === x ? 'checked' : '') + '>' + x + '</label>'; }).join('') + '</div></div>'; }).join('') + '</div></section>'; }).join('') + '</div>';
@@ -173,8 +175,8 @@
       function tabs() { var x = get(), na = ar.items.filter(function (q) { return x['a' + q.n] !== undefined; }).length, nu = ue.items.filter(function (q, i) { return x['u' + (i + 1)] !== undefined; }).length; v.querySelectorAll('.tabs button').forEach(function (b) { var a = b.dataset.t === 'a'; b.className = b.dataset.t === part ? 'on' : ''; b.innerHTML = (a ? '① ' + esc(ar.short) + '<small>' + na + '／' + ar.items.length : '② ' + esc(ue.short) + '<small>' + nu + '／' + ue.items.length) + ' 題已填</small>'; }); v.querySelectorAll('[data-p]').forEach(function (p) { p.hidden = p.dataset.p !== part; }); v.querySelector('.go').textContent = part === 'a' ? '到第二份量表' : '存好，下一步'; return { a: na === ar.items.length, u: nu === ue.items.length }; }
       function miss(p) { var x = get(), f = null, c = 0; v.querySelectorAll('[data-p=' + p + '] .q').forEach(function (q) { var m = x[q.dataset.k] === undefined; q.classList.toggle('miss', m); if (m) { c++; f = f || q; } }); if (f) { part = p; tabs(); f.scrollIntoView({ block: 'center' }); throw '還有 ' + c + ' 題沒填（左邊紅線的題目）。'; } }
       v.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { part = b.dataset.t; tabs(); }; }); tabs();
-      v.onchange = function (e) { var q = e.target.closest('.q'); if (q) q.classList.remove('miss'); tabs(); clearTimeout(to); to = setTimeout(function () { var x = get(); x.done = !!d.done; save(st.k, x); }, 1500); };
-      fnext(v, st, function () { miss('a'); if (part === 'a') { part = 'u'; tabs(); v.querySelector('.tabs').scrollIntoView(); throw '第一份填完了，接著填第二份。'; } clearTimeout(to); miss('u'); return get(); });
+      v.onchange = function (e) { var q = e.target.closest('.q'); if (q) q.classList.remove('miss'); tabs(); clearTimeout(to); to = setTimeout(function () { var x = get(); x.done = !!d.done; x.sec = tot(); save(st.k, x); }, 1500); };
+      fnext(v, st, function () { miss('a'); if (part === 'a') { part = 'u'; tabs(); v.querySelector('.tabs').scrollIntoView(); throw '第一份填完了，接著填第二份。'; } clearTimeout(to); miss('u'); var x = get(); x.sec = tot(); return x; });
     }
   };
   /* 提案單：文本概念＋選定的燈＋微調步驟＋透視圖＋三視圖，畫在一張 1920×1280 畫布，可下載 PNG */
@@ -194,18 +196,32 @@
         var F = '"Noto Sans TC","Microsoft JhengHei",sans-serif';
         function t(x, y, w, size, col, str, max, bold) { g.font = (bold ? '700 ' : '400 ') + size + 'px ' + F; g.fillStyle = col; var L = [], ln = ''; String(str).split('\n').forEach(function (p) { for (var i = 0; i < p.length; i++) { if (g.measureText(ln + p[i]).width > w) { L.push(ln); ln = ''; } ln += p[i]; } L.push(ln); ln = ''; }); if (L.length > max) { L = L.slice(0, max); L[max - 1] = L[max - 1].slice(0, -1) + '…'; } L.forEach(function (z, i) { g.fillText(z, x, y + i * size * 1.5); }); return y + L.length * size * 1.5; }
         function pic(k, x, y, w, h, cap) { g.fillStyle = '#fff'; g.fillRect(x, y, w, h); g.strokeStyle = '#e3d7bd'; g.lineWidth = 2; g.strokeRect(x, y, w, h); var m = im[k]; if (m) { var r = Math.min(w / m.width, h / m.height); g.drawImage(m, x + (w - m.width * r) / 2, y + (h - m.height * r) / 2, m.width * r, m.height * r); } else t(x + 20, y + h / 2, w - 40, 22, '#8a7f6b', '（還沒有生成）', 1); if (cap) t(x, y + h + 34, w, 24, K[4], cap, 1, true); }
-        t(60, 86, 1380, 46, K[3], o.n || '居家燈具提案單', 1, true); t(1500, 80, 380, 26, '#8a7f6b', '編號 ' + code, 1);
+        t(60, 86, 1380, 46, K[3], o.n || '居家燈具提案單', 1, true); 
         var w0 = o.w ? t(60, 150, 560, 26, K[4], '「' + o.w + '」', 2, true) + 16 : 150; t(60, w0, 560, 28, K[2], '設計概念', 1, true); var y = t(60, w0 + 46, 560, 24, '#2a2333', concept || '（還沒有選定的文本概念）', o.w ? 15 : 18);
         y = Math.max(y + 30, 420); t(60, y, 560, 28, K[2], '圖像提示詞', 1, true); y = t(60, y + 44, 560, 21, '#4a4152', m2.pr || '', 7);
         y += 26; t(60, y, 560, 28, K[2], '微調步驟', 1, true); y = t(60, y + 44, 560, 21, '#4a4152', ST.length ? ST.map(function (z, i) { return (i + 1) + '. ' + z; }).join('\n') : '沒有微調', 8);
         pic('pick', 680, 130, 560, 560, '選定的燈'); pic('persp', 1290, 130, 570, 560, '透視圖'); pic('three', 1290, 760, 570, 440, '三視圖');
         var prev = chain.slice(0, -1).filter(function (k) { return im[k]; }).slice(-4); t(680, 776, 560, 24, K[4], prev.length ? '改的過程' : '', 1, true); prev.forEach(function (k, i) { pic(k, 680 + (i % 2) * 285, 800 + Math.floor(i / 2) * 215, 270, 200, ''); });
+        function jpg(w, q) { var c2 = document.createElement('canvas'); c2.width = w; c2.height = Math.round(w * H / W); c2.getContext('2d').drawImage(cv, 0, 0, c2.width, c2.height); return c2.toDataURL('image/jpeg', q); }
+        box._big = jpg(1440, .8); box._small = jpg(720, .72); t(1500, 80, 380, 26, '#8a7f6b', '編號 ' + code, 1);
         box.innerHTML = '<img alt="我的提案單" style="width:100%;border-radius:10px;border:1px solid var(--line)"><div class="row" style="margin-top:10px"><a class="btn main" id="pdl" download="提案單_' + esc(code) + '.png">下載這張提案單</a></div>'; var u = cv.toDataURL('image/png'); box.querySelector('img').src = u; box.querySelector('#pdl').href = u;
       }
       if (!left) return done(); keys.forEach(function (k) { var m = new Image(); m.onload = function () { im[k] = m; if (!--left) done(); }; m.onerror = function () { if (!--left) done(); }; m.src = I[k] || qa[k].img; });
     }).catch(function (e) { box.textContent = '提案單整理失敗：' + em(e); });
   }
-  function vEnd(v) { var h = 0, s = code + (cons && cons.t); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; v.innerHTML = '<div class="card"><h1>完成了，謝謝你</h1><p>你的完成碼：<b style="font-size:24px">' + h.toString(36).toUpperCase().slice(-6) + '</b></p><p>' + txt(C.endNote || '') + '</p></div><div class="card"><h2>我的提案單</h2><p class="small">自動把你的概念文字、選定的燈、微調步驟和圖面排成一張。只放編號，不放姓名。</p><div id="ps">整理中…</div></div>'; poster(v.querySelector('#ps')); }
+  function vEnd(v) { var h = 0, s = code + (cons && cons.t); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; v.innerHTML = '<div class="card"><h1>完成了，謝謝你</h1><p>你的完成碼：<b style="font-size:24px">' + h.toString(36).toUpperCase().slice(-6) + '</b></p><p>' + txt(C.endNote || '') + '</p></div><div class="card"><h2>我的提案單</h2><p class="small">自動把你的概念文字、選定的燈、微調步驟和圖面排成一張。只放編號，不放姓名。</p><div id="ps">整理中…</div></div><div class="card" id="wall"></div>'; poster(v.querySelector('#ps')); wall(v.querySelector('#wall')); }
+  /* 作品牆：自願放、隨時可收回；寫完第二階段量表的人才看得到；畫面不顯示編號 */
+  function wall(box) {
+    function go(on) {
+      var ready = !!(S.s2 && S.s2.done);
+      box.innerHTML = '<h2>作品牆</h2><p class="small">想讓同學看看你的燈，可以放上來。要不要放都可以，不影響你的參加；放了隨時能收回。只放提案單，不放姓名和編號。</p>' + (ready ? '<div class="row"><button class="' + (on ? '' : 'main') + '" id="wp">' + (on ? '收回我的作品' : '放上作品牆') + '</button><button id="wv">看大家的作品</button></div><div class="err1"></div><div class="wallg"></div>' : '<p>寫完第二階段量表，就能看作品牆。</p>');
+      if (!ready) return;
+      function bad(e) { box.querySelector('.err1').innerHTML = '<div class="msg bad" role="alert">沒有成功：' + esc(em(e)) + '</div>'; }
+      box.querySelector('#wp').onclick = function () { var b = this, ps = document.getElementById('ps'); if (!on && !(ps && ps._small)) return bad({ message: '提案單還沒整理好，等一下再按' }); b.disabled = true; D.set('lamp/wall/' + code, on ? null : ps._small).then(function () { ev(on ? 'wall_off' : 'wall_on'); go(!on); }).catch(function (e) { b.disabled = false; bad(e); }); };
+      box.querySelector('#wv').onclick = function () { D.get('lamp/wall').then(function (w) { w = w || {}; var L = Object.keys(w).sort(function () { return Math.random() - .5; }); box.querySelector('.wallg').innerHTML = L.length ? L.map(function (k, i) { return '<figure><img alt="作品 ' + (i + 1) + '" src="' + esc(w[k]) + '"><figcaption>作品 ' + (i + 1) + (k === code ? '（你的）' : '') + '</figcaption></figure>'; }).join('') : '<p>還沒有人放上來。</p>'; ev('wall_view', L.length); }).catch(bad); };
+    }
+    D.get('lamp/wall/' + code).then(function (x) { go(!!x); }).catch(function () { go(false); });
+  }
   function ask(o) { var id = Date.now() + '_' + ('000000' + Math.floor(Math.random() * 1e6)).slice(-6); return D.set('lamp/q/' + code + '/' + id, JSON.stringify(o)).then(function () { return id; }); }
   function mkCoach() {
     if (document.getElementById('coach')) return; var d = document.createElement('div');
