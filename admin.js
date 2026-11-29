@@ -1,9 +1,9 @@
 (function () {
-  var A = document.getElementById('app'), D = LAMP.D, esc = LAMP.esc, X = {}, C = { steps: [] }, tab = 'prog';
+  var A = document.getElementById('app'), D = LAMP.D, esc = LAMP.esc, X = {}, hooked = 0, C = { steps: [] }, tab = 'prog';
   function j(s) { try { return JSON.parse(s); } catch (e) { return null; } }
   function em(e) { return e.code || e.message; }
   LAMP.gate(A, { title: '燈具學習單後台', ready: function (u) { document.getElementById('who').textContent = u.email; var o = document.getElementById('out'); o.hidden = false; o.onclick = LAMP.signOut; if (!u.admin) { A.innerHTML = '<div class="card"><p>這個帳號沒有後台權限。</p></div>'; return; } load(); } });
-  function load() { var ks = ['cfg', '_wl', 'u', 'consent', 'usage', 'grp', 'q', 'req', 'extra']; return Promise.all(ks.map(function (k) { return D.get('lamp/' + k); })).then(function (r) { ks.forEach(function (k, i) { X[k] = r[i] || {}; }); C = j(X.cfg.content) || { steps: [] }; show(); }).catch(function (e) { A.innerHTML = '<div class="msg bad">讀取失敗：' + esc(em(e)) + '</div>'; }); }
+  function load() { var ks = ['cfg', '_wl', 'u', 'consent', 'usage', 'grp', 'q', 'req', 'extra']; return Promise.all(ks.map(function (k) { return D.get('lamp/' + k); })).then(function (r) { ks.forEach(function (k, i) { X[k] = r[i] || {}; }); C = j(X.cfg.content) || { steps: [] }; show(); if (!hooked) { hooked = 1; D.on('lamp/cfg', function (v) { if (v && JSON.stringify(v) !== JSON.stringify(X.cfg) && !/^(TEXTAREA|INPUT)$/.test((document.activeElement || {}).tagName || '')) load().then(function () { var l = (C.log || []).slice(-1)[0]; if (l) note('🛠 ' + l.t + '　' + l.w); }); }); } }).catch(function (e) { A.innerHTML = '<div class="msg bad">讀取失敗：' + esc(em(e)) + '</div>'; }); }
   function codes() { var s = {}; Object.keys(X._wl).forEach(function (k) { s[X._wl[k]] = k.replace(/,/g, '.'); }); return s; }
   function U(c, k) { return j((X.u[c] || {})[k]) || {}; }
   function out(c) { return !!(X.consent[c] || {}).withdrawn; }

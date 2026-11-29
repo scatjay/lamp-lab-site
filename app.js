@@ -8,18 +8,33 @@
     if (!code) { A.innerHTML = '<div class="card"><p>你是後台管理者，沒有學習單編號。</p><a class="btn main" href="admin.html">開後台</a></div>'; return; }
     Promise.all([D.get('lamp/cfg'), D.get('lamp/u/' + code), D.get('lamp/consent/' + code), D.get('lamp/grp/' + code)]).then(function (r) {
       cfg = r[0] || {}; C = j(cfg.content) || {}; var u0 = r[1] || {}; Object.keys(u0).forEach(function (k) { S[k] = j(u0[k]); }); cons = r[2];
-      var g = r[3] || cfg.coach || 'on'; coachOn = g !== 'none' && g !== 'off'; D.on('lamp/a/' + code, function (v) { qa = v || {}; if (onImg) onImg(); drawCoach(); }); boot();
+      var g = r[3] || cfg.coach || 'on'; coachOn = g !== 'none' && g !== 'off'; D.on('lamp/a/' + code, function (v) { qa = v || {}; if (onImg) onImg(); drawCoach(); }); boot(); live();
     }).catch(function (e) { A.innerHTML = '<div class="msg bad">讀取失敗：' + esc(em(e)) + '</div>'; });
   } });
   function boot() {
     if (!cfg.open && !me.admin) { A.innerHTML = '<div class="card"><h2>還沒開放</h2><p>實驗時間到了老師會打開。</p></div>'; return; }
     if (cons && cons.withdrawn) { A.innerHTML = '<div class="card"><h2>你已退出這次研究</h2><p>不會再收集你的資料。' + txt(C.withdrawNote || '') + '</p></div>'; return; }
-    steps = [{ k: 'consent', t: '說明與同意書', f: vConsent }].concat((C.steps || []).map(function (s) { return { k: s.k, t: s.t, s: s, f: VIEW[s.type] }; })).concat([{ k: 'end', t: '完成', f: vEnd }]);
+    mkSteps();
     for (cur = 0; cur < steps.length - 1 && fin(steps[cur]); cur++);
     if (coachOn) mkCoach(); show();
   }
+  function mkSteps() {
+    steps = [{ k: 'consent', t: '說明與同意書', f: vConsent }].concat((C.steps || []).map(function (s) { return { k: s.k, t: s.t, s: s, f: VIEW[s.type] }; })).concat([{ k: 'end', t: '完成', f: vEnd }]).filter(function (s) { return s.f; });
+  }
   function fin(st) { return st.k === 'consent' ? !!(cons && cons.agree) : st.k !== 'end' && !!(S[st.k] && S[st.k].done); }
-  function reach(i) { for (var n = 0; n < i; n++) if (!fin(steps[n])) return false; return true; }
+  /* 會議模式：管理者開著時，內容一改畫面就更新並標出改了哪裡；學生填寫中不會被打斷 */
+  var LIVE = /[?&]live=1/.test(location.search);
+  function live() {
+    D.on('lamp/cfg', function (v) {
+      if (!v) return; var n = j(v.content); if (!me.admin) return; cfg = v; if (!n || JSON.stringify(n) === JSON.stringify(C)) return bar();
+      C = n; if (!steps.length) return; var k = steps[cur].k;
+      var lg = (n.log || []).slice(-1)[0] || {}, own = function (e) { return [].map.call(e.childNodes, function (x) { return x.nodeType === 3 ? x.data.trim() : ''; }).join('|'); }, old = {}; document.querySelectorAll('#v *').forEach(function (e) { old[own(e)] = 1; });
+      mkSteps(); var w = LIVE && lg.go ? lg.go : k, f; cur = 0; steps.forEach(function (s, i) { if (s.k === w) cur = i; }); show(); bar(1);
+      if (w === k) { document.querySelectorAll('#v *').forEach(function (e) { if (/[^|]/.test(own(e)) && !old[own(e)] && !e.closest('.timer')) { e.classList.add('fresh'); f = f || e; } }); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    });
+  }
+  function bar(hot) { if (!me.admin || !LIVE) return; var b = document.getElementById('lbar'); if (!b) { b = document.createElement('div'); b.id = 'lbar'; document.body.appendChild(b); } b.className = hot ? 'hot' : ''; b.innerHTML = '<b>🛠 會議中即時修改</b>' + ((C.log || []).slice(-4).reverse().map(function (x) { return '<span>' + esc(x.t) + '　' + esc(x.w) + '</span>'; }).join('') || '<span>還沒有修改</span>'); }
+  function reach(i) { if (LIVE && me.admin) return true; for (var n = 0; n < i; n++) if (!fin(steps[n])) return false; return true; }
   function save(k, v) { S[k] = v; v.t = Date.now(); return D.set('lamp/u/' + code + '/' + k, JSON.stringify(v)); }
   function ev(n, x) { if (cons && cons.agree) D.set('lamp/ev/' + code + '/' + Date.now() + '_' + Math.floor(Math.random() * 1e4), JSON.stringify({ n: n, s: steps[cur].k, x: x || '' })).catch(function () {}); }
   function show() {
@@ -70,7 +85,7 @@
     },
     gallery: function (v, st) {
       var h = '<p class="small">讀取中…</p>'; plain(v, st, '<div class="imgs" id="gl">' + h + '</div><p class="small" id="gc"></p>');
-      fetch('refs/refs.json?v=6').then(function (r) { return r.json(); }).then(function (L) { v.querySelector('#gl').innerHTML = L.map(function (x) { return '<figure><img loading="lazy" src="refs/' + esc(x.file) + '" alt="' + esc(x.name) + '"><figcaption><b>' + esc(x.name) + '</b><br>' + esc([x.type, x.light].filter(Boolean).join('・')) + (x.note ? '<br>' + esc(x.note) : '') + '<br><span class="small">' + esc(x.credit) + '・<a target="_blank" rel="noopener" href="' + esc(x.source) + '">' + esc(x.license) + '</a></span></figcaption></figure>'; }).join(''); }).catch(function () { v.querySelector('#gl').innerHTML = '<p>參考圖還沒放上來。</p>'; });
+      fetch('refs/refs.json?v=7').then(function (r) { return r.json(); }).then(function (L) { v.querySelector('#gl').innerHTML = L.map(function (x) { return '<figure><img loading="lazy" src="refs/' + esc(x.file) + '" alt="' + esc(x.name) + '"><figcaption><b>' + esc(x.name) + '</b><br>' + esc([x.type, x.light].filter(Boolean).join('・')) + (x.note ? '<br>' + esc(x.note) : '') + '<br><span class="small">' + esc(x.credit) + '・<a target="_blank" rel="noopener" href="' + esc(x.source) + '">' + esc(x.license) + '</a></span></figcaption></figure>'; }).join(''); }).catch(function () { v.querySelector('#gl').innerHTML = '<p>參考圖還沒放上來。</p>'; });
       fnext(v, st, function () { return {}; });
     },
     texts: function (v, st) {
