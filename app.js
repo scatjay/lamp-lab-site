@@ -75,6 +75,27 @@
   var foot = '<div class="row"><button class="main go">存好，下一步</button></div><div class="err"></div>';
   function fnext(v, st, get) { v.querySelector('.go').onclick = function () { var b = this, x; try { x = get(); } catch (m) { return fail(v, typeof m === 'string' ? m : em(m)); } b.disabled = true; x.done = true; save(st.k, x).then(next).catch(function (e) { b.disabled = false; fail(v, '沒有存成功：' + em(e)); }); }; }
   function plain(v, st, mid) { v.innerHTML = '<div class="card">' + head(st) + mid + foot + '</div>'; timer(v, st); }
+  /* 影片要看完（實際播放累計 ≥ 90%）才能按下一步；快轉跳過的秒數不算。影片打不開（15 秒內沒有任何訊號）改成滿 min 分鐘放行 */
+  function watch(v, st) {
+    var fr = [].slice.call(v.querySelectorAll('[data-vid]')), g = v.querySelector('.go'), p = document.createElement('p'), born = Date.now(), key = 'lamp_w_' + code + '_' + st.k, W = {}, sig = false;
+    try { W = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) {}
+    p.className = 'small'; p.setAttribute('role', 'status'); g.parentNode.after(p);
+    function add(id, t, d) { var o = W[id] = W[id] || { s: 0, d: 0 }; sig = true; if (d > 0) o.d = d; if (o.l !== undefined) { var x = t - o.l; if (x > 0 && x < 4) o.s += x; } o.l = t; }
+    function msg(e) { if (!document.contains(v)) return off(); var m = e.data, f = fr.filter(function (x) { return x.contentWindow === e.source; })[0]; if (!f || !/youtube/.test(e.origin)) return; try { m = typeof m === 'string' ? JSON.parse(m) : m; } catch (x) { return; } if (m && m.info && typeof m.info === 'object') { if (m.info.duration) (W[f.dataset.vid] = W[f.dataset.vid] || { s: 0, d: 0 }).d = m.info.duration; if (typeof m.info.currentTime === 'number') add(f.dataset.vid, m.info.currentTime, m.info.duration); } }
+    function off() { window.removeEventListener('message', msg); clearInterval(h); }
+    function ask1(f) { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: f.dataset.vid, channel: 'widget' }), '*'); } catch (e) {} }
+    fr.forEach(function (f) { delete (W[f.dataset.vid] || {}).l; if (f.tagName === 'VIDEO') { f.addEventListener('timeupdate', function () { add('mp4', f.currentTime, f.duration); }); f.addEventListener('loadedmetadata', function () { sig = true; (W.mp4 = W.mp4 || { s: 0, d: 0 }).d = f.duration; }); } else f.addEventListener('load', function () { ask1(f); }); });
+    window.addEventListener('message', msg);
+    function draw() {
+      if (!document.contains(v) || !document.contains(p)) return off();
+      fr.forEach(function (f) { if (f.tagName !== 'VIDEO' && !W[f.dataset.vid]) ask1(f); });
+      try { localStorage.setItem(key, JSON.stringify(W)); } catch (e) {}
+      var left = fr.filter(function (f) { var o = W[f.dataset.vid]; return !(o && o.d > 0 && o.s >= o.d * .9); }), dead = !sig && Date.now() - born > Math.max(15, (st.s.min || 3) * 60) * 1000, ok = (S[st.k] || {}).done || !left.length || dead || !fr.length;
+      if (!me.admin) g.disabled = !ok;
+      p.textContent = ok ? '✓ 影片看完了，可以按下一步。' : '要把影片看完才能按下一步：' + fr.map(function (f, i) { var o = W[f.dataset.vid]; return (fr.length > 1 ? '第 ' + (i + 1) + ' 支 ' : '已看 ') + (o && o.d ? Math.min(100, Math.floor(o.s / o.d / .9 * 100)) + '%' : '還沒播'); }).join('，') + '（快轉跳過的不算）' + (me.admin ? '　※管理者不鎖' : '');
+    }
+    var h = setInterval(draw, 1000); draw();
+  }
   var VIEW = {
     form: function (v, st) {
       var d = S[st.k] || {}; plain(v, st, st.s.q.map(function (q) { return '<div class="q" role="radiogroup"><b>' + txt(q.q) + '</b>' + q.o.map(function (o) { return '<div><label><input type="radio" name="' + q.k + '" value="' + esc(o) + '" ' + (d[q.k] === o ? 'checked' : '') + '> ' + txt(o) + '</label></div>'; }).join('') + '</div>'; }).join(''));
@@ -82,8 +103,8 @@
     },
     note: function (v, st) { plain(v, st, ''); fnext(v, st, function () { return {}; }); },
     video: function (v, st) {
-      plain(v, st, (st.s.videos || []).map(function (x) { return '<h3>' + txt(x.t) + '</h3><iframe class="video" loading="lazy" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(x.id) + '?cc_load_policy=1&hl=zh-TW" title="' + esc(x.t) + '" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><p class="small"><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + encodeURIComponent(x.id) + '">看不到影片就點這裡</a></p>'; }).join('') + (st.s.mp4 ? '<video class="video" controls playsinline src="' + esc(st.s.mp4) + '"><track kind="subtitles" srclang="zh-Hant" label="中文" src="' + esc(st.s.vtt || '') + '" default></video>' : ''));
-      fnext(v, st, function () { return {}; });
+      plain(v, st, (st.s.videos || []).map(function (x) { return '<h3>' + txt(x.t) + '</h3><iframe class="video" loading="lazy" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(x.id) + '?cc_load_policy=1&hl=zh-TW&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '" data-vid="' + esc(x.id) + '" title="' + esc(x.t) + '" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><p class="small"><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + encodeURIComponent(x.id) + '">看不到影片就點這裡</a></p>'; }).join('') + (st.s.mp4 ? '<video class="video" data-vid="mp4" controls playsinline src="' + esc(st.s.mp4) + '"><track kind="subtitles" srclang="zh-Hant" label="中文" src="' + esc(st.s.vtt || '') + '" default></video>' : ''));
+      fnext(v, st, function () { return {}; }); if (st.s.must) watch(v, st);
     },
     gallery: function (v, st) {
       var h = '<p class="small">讀取中…</p>'; plain(v, st, '<div class="imgs" id="gl">' + h + '</div><p class="small" id="gc"></p>');
