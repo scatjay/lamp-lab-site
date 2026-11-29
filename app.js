@@ -205,7 +205,7 @@
       if (!left) return done(); keys.forEach(function (k) { var m = new Image(); m.onload = function () { im[k] = m; if (!--left) done(); }; m.onerror = function () { if (!--left) done(); }; m.src = I[k] || qa[k].img; });
     }).catch(function (e) { box.textContent = '提案單整理失敗：' + em(e); });
   }
-  function vEnd(v) { var h = 0, s = code + (cons && cons.t); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; v.innerHTML = '<div class="card"><h1>完成了，謝謝你</h1><p>你的完成碼：<b style="font-size:24px">' + h.toString(36).toUpperCase().slice(-6) + '</b></p><p>' + txt(C.endNote || '') + txt(C.endNote || '') + '</p></div><div class="card"><h2>我的提案單</h2><p class="small">自動把你的概念文字、選定的燈、微調步驟和圖面排成一張。只放編號，不放姓名。</p><div id="ps">整理中…</div></div>'; poster(v.querySelector('#ps')); }
+  function vEnd(v) { var h = 0, s = code + (cons && cons.t); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; v.innerHTML = '<div class="card"><h1>完成了，謝謝你</h1><p>你的完成碼：<b style="font-size:24px">' + h.toString(36).toUpperCase().slice(-6) + '</b></p><p>' + txt(C.endNote || '') + '</p></div><div class="card"><h2>我的提案單</h2><p class="small">自動把你的概念文字、選定的燈、微調步驟和圖面排成一張。只放編號，不放姓名。</p><div id="ps">整理中…</div></div>'; poster(v.querySelector('#ps')); }
   function ask(o) { var id = Date.now() + '_' + ('000000' + Math.floor(Math.random() * 1e6)).slice(-6); return D.set('lamp/q/' + code + '/' + id, JSON.stringify(o)).then(function () { return id; }); }
   function mkCoach() {
     if (document.getElementById('coach')) return; var d = document.createElement('div');
