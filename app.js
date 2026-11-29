@@ -144,7 +144,10 @@
     images: function (v, st) { LAMP_IMAGES({ C: C, cfg: cfg, S: S, code: code, plain: plain, fnext: fnext, save: save, ev: ev, ask: ask, qa: function () { return qa; }, onImg: function (f) { onImg = f; } }, v, st); },
     sheet: function (v, st) {
       var d = S[st.k] || {}, pick = (S[st.s.from] || {}).pick, src = qa[pick] && qa[pick].img, busy = false;
-      plain(v, st, '<div class="duel"><section class="mix"><h3>📐 透視圖</h3><p class="small">白底、一盞燈、斜上方看。看得清楚造型和材質。</p><button class="main" data-g="persp">用選定的燈生成</button><div data-o="persp"></div></section><section class="mix"><h3>📏 三視圖</h3><p class="small">正視、側視、俯視加斜角。要先有透視圖。</p><button class="main" data-g="three">用透視圖生成</button><div data-o="three"></div></section></div><section class="mix"><h3>你選定的燈</h3>' + (src ? '<img alt="選定的燈" src="' + esc(src) + '" style="width:220px;max-width:100%;border-radius:8px">' : '還沒有選定的圖') + '</section><div class="quota" id="left"></div><div class="err0"></div><p><a class="btn" target="_blank" rel="noopener" href="sheets.html">看圖面範例</a></p><section class="mix"><h3>🖼 我的提案單</h3><p class="small">概念文字、選定的燈和圖面會自動排好，送出前先看一次。想改就按「再改一輪」，改完回到這裡，提案單會跟著更新。</p><div id="ps">整理中…</div><div class="row" style="margin-top:10px"><button type="button" id="again">↩ 再改一輪（回 ② 任務）</button><span class="small">' + (d.hist && d.hist.length ? '已送出過 ' + d.hist.length + ' 次' : '') + '</span></div></section>');
+      plain(v, st, '<div class="duel"><section class="mix"><h3>📐 透視圖</h3><p class="small">白底、一盞燈、斜上方看。看得清楚造型和材質。</p><button class="main" data-g="persp">用選定的燈生成</button><div data-o="persp"></div></section><section class="mix"><h3>📏 三視圖</h3><p class="small">正視、側視、俯視加斜角。要先有透視圖。</p><button class="main" data-g="three">用透視圖生成</button><div data-o="three"></div></section></div><section class="mix"><h3>你選定的燈</h3>' + (src ? '<img alt="選定的燈" src="' + esc(src) + '" style="width:220px;max-width:100%;border-radius:8px">' : '還沒有選定的圖') + '</section><div class="quota" id="left"></div><div class="err0"></div><p><a class="btn" target="_blank" rel="noopener" href="sheets.html">看圖面範例</a></p><section class="mix"><h3>🖼 我的提案單</h3><p class="small">概念文字、選定的燈和圖面會自動排好，送出前先看一次。想改就按「再改一輪」，改完回到這裡，提案單會跟著更新。</p><div class="psf"><label>作品名稱（不要寫自己的名字）<input type="text" id="pn" maxlength="24"></label><label>一句文案<input type="text" id="pw" maxlength="50"></label><div role="radiogroup" aria-label="提案單配色">配色：' + PC.map(function (k, i) { return '<label class="pc"><input type="radio" name="pc" value="' + i + '"' + (((d.ps || {}).c || 0) === i ? ' checked' : '') + '><i style="background:' + k[2] + '"></i>' + k[0] + '</label>'; }).join('') + '</div></div><div id="ps">整理中…</div><div class="row" style="margin-top:10px"><button type="button" id="again">↩ 再改一輪（回 ② 任務）</button><span class="small">' + (d.hist && d.hist.length ? '已送出過 ' + d.hist.length + ' 次' : '') + '</span></div></section>');
+      var pn = v.querySelector('#pn'), pw = v.querySelector('#pw'), pt; pn.value = (d.ps || {}).n || ''; pw.value = (d.ps || {}).w || '';
+      function po() { var c = v.querySelector('[name=pc]:checked'); return { n: pn.value.trim(), w: pw.value.trim(), c: c ? +c.value : 0 }; }
+      v.querySelector('.psf').oninput = function () { clearTimeout(pt); pt = setTimeout(function () { var bx = v.querySelector('#ps'); d.ps = po(); if (bx) { poster(bx, d.ps); save(st.k, Object.assign({}, d)).catch(function () {}); } }, 600); };
       v.querySelector('#again').onclick = function () { ev('revise', pick || ''); steps.forEach(function (x, i) { if (x.k === st.s.from) cur = i; }); show(); };
       function last(q, mode, okOnly, ref) { return Object.keys(q).sort().reverse().filter(function (id) { var x = j(q[id]) || {}; return x.mode === mode && x.ref === ref && (!okOnly || (qa[id] && qa[id].img)); })[0]; }
       var pk = '', cur2 = {};
@@ -153,12 +156,12 @@
         D.get('lamp/q/' + code).then(function (q) {
           q = q || {}; var ok = {}; if (!v.querySelector('[data-g]')) return;
           ['persp', 'three'].forEach(function (m) { var rf = m === 'persp' ? pick : ok.persp, id = rf && last(q, m, false, rf), a = id && qa[id], w = id && !a && Date.now() - (+id.split('_')[0]) < 900000, good = rf && last(q, m, true, rf), o = v.querySelector('[data-o=' + m + ']'), b = v.querySelector('[data-g=' + m + ']'); ok[m] = good; o.innerHTML = (w ? '<p>💡 <span class="qs">' + LAMP.qtext(v._q) + '</span></p>' : a && a.err ? '<div class="msg bad">' + esc(a.err) + '</div>' : '') + (good ? '<img alt="" src="' + esc(qa[good].img) + '" style="width:100%;margin-top:10px;border-radius:8px;background:#fff">' : ''); b.disabled = busy || w || (m === 'persp' ? !src : !ok.persp); b.textContent = good ? '再生成一次' : m === 'persp' ? '用選定的燈生成' : '用透視圖生成'; b.onclick = function () { busy = true; b.disabled = true; ask({ k: 'img', s: st.k, mode: m, ref: m === 'persp' ? pick : ok.persp, m: (S[st.s.from] || {}).pr || '燈具' }).then(function () { busy = false; draw(); }).catch(function (e) { busy = false; b.disabled = false; v.querySelector('.err0').innerHTML = '<div class="msg bad">送不出去：' + esc(em(e)) + '</div>'; }); }; });
-          cur2 = ok; var key = pick + '|' + ok.persp + '|' + ok.three; if (key !== pk) { pk = key; var bx = v.querySelector('#ps'); if (bx) poster(bx); }
+          cur2 = ok; var key = pick + '|' + ok.persp + '|' + ok.three; if (key !== pk) { pk = key; var bx = v.querySelector('#ps'); if (bx) poster(bx, po()); }
         });
         Promise.all([D.get('lamp/usage/' + code), D.get('lamp/extra/' + code)]).then(function (r) { var u = r[0] || {}, x = r[1] || {}, e = v.querySelector('#left'); if (e) e.innerHTML = '<span>全部還可以生 <b>' + Math.max(0, (cfg.totalImg || 20) + (x.total || 0) - (u.img || 0)) + '</b> 張</span>'; });
       }
       D.on('lamp/usage/' + code + '/q', function (x) { v._q = x; v.querySelectorAll('.qs').forEach(function (e) { e.textContent = LAMP.qtext(x); }); });
-      onImg = draw; draw(); fnext(v, st, function () { return { pick: pick || '', persp: cur2.persp || '', three: cur2.three || '', hist: (d.hist || []).concat([{ t: Date.now(), pick: pick || '', persp: cur2.persp || '', three: cur2.three || '' }]).slice(-20) }; });
+      onImg = draw; draw(); fnext(v, st, function () { return { ps: po(), pick: pick || '', persp: cur2.persp || '', three: cur2.three || '', hist: (d.hist || []).concat([{ t: Date.now(), pick: pick || '', persp: cur2.persp || '', three: cur2.three || '' }]).slice(-20) }; });
     },
     scale: function (v, st) {
       var d = S[st.k] || {}, ar = C.arcs, ue = C.ueq, part = 'a', to;
@@ -175,7 +178,9 @@
     }
   };
   /* 提案單：文本概念＋選定的燈＋微調步驟＋透視圖＋三視圖，畫在一張 1920×1280 畫布，可下載 PNG */
-  function poster(box) {
+  var PC = [['暖木', '#fffdf7', '#b8610c', '#3a2c14', '#5b4a2e'], ['夜藍', '#f4f7fb', '#24508a', '#14233a', '#2f4360'], ['苔綠', '#f6faf3', '#3f7338', '#1d3018', '#3c5237']];
+  function poster(box, o) {
+    o = o || (S.sheet && S.sheet.ps) || {}; var K = PC[o.c || 0] || PC[0];
     var m1 = S.m1 || {}, m2 = S.m2 || {}, concept = ((m1.a || [])[m1.pick || 0] || '').trim(), pick = m2.pick;
     D.get('lamp/q/' + code).then(function (q) {
       q = q || {}; var Q = {}; Object.keys(q).forEach(function (k) { Q[k] = j(q[k]) || {}; });
@@ -185,16 +190,16 @@
       if (!I.pick && !concept) { box.textContent = '還沒有選定的概念或圖，完成前面的任務後這裡會自動出現。'; return; }
       var ST = chain.slice(1).map(function (k) { return Q[k].m; }), keys = Object.keys(I).filter(function (k) { return I[k]; }).concat(chain.slice(0, -1).filter(function (k) { return qa[k] && qa[k].img; }).slice(-4)), im = {}, left = keys.length;
       function done() {
-        var W = 1920, H = 1280, cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = W; cv.height = H; g.fillStyle = '#fffdf7'; g.fillRect(0, 0, W, H); g.fillStyle = '#b8610c'; g.fillRect(0, 0, W, 14);
+        var W = 1920, H = 1280, cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = W; cv.height = H; g.fillStyle = K[1]; g.fillRect(0, 0, W, H); g.fillStyle = K[2]; g.fillRect(0, 0, W, 14);
         var F = '"Noto Sans TC","Microsoft JhengHei",sans-serif';
         function t(x, y, w, size, col, str, max, bold) { g.font = (bold ? '700 ' : '400 ') + size + 'px ' + F; g.fillStyle = col; var L = [], ln = ''; String(str).split('\n').forEach(function (p) { for (var i = 0; i < p.length; i++) { if (g.measureText(ln + p[i]).width > w) { L.push(ln); ln = ''; } ln += p[i]; } L.push(ln); ln = ''; }); if (L.length > max) { L = L.slice(0, max); L[max - 1] = L[max - 1].slice(0, -1) + '…'; } L.forEach(function (z, i) { g.fillText(z, x, y + i * size * 1.5); }); return y + L.length * size * 1.5; }
-        function pic(k, x, y, w, h, cap) { g.fillStyle = '#fff'; g.fillRect(x, y, w, h); g.strokeStyle = '#e3d7bd'; g.lineWidth = 2; g.strokeRect(x, y, w, h); var m = im[k]; if (m) { var r = Math.min(w / m.width, h / m.height); g.drawImage(m, x + (w - m.width * r) / 2, y + (h - m.height * r) / 2, m.width * r, m.height * r); } else t(x + 20, y + h / 2, w - 40, 22, '#8a7f6b', '（還沒有生成）', 1); if (cap) t(x, y + h + 34, w, 24, '#5b4a2e', cap, 1, true); }
-        t(60, 86, 1200, 46, '#3a2c14', '居家燈具提案單', 1, true); t(1500, 80, 380, 26, '#8a7f6b', '編號 ' + code, 1);
-        t(60, 150, 560, 28, '#b8610c', '設計概念', 1, true); var y = t(60, 196, 560, 24, '#2a2333', concept || '（還沒有選定的文本概念）', 18);
-        y = Math.max(y + 30, 420); t(60, y, 560, 28, '#b8610c', '圖像提示詞', 1, true); y = t(60, y + 44, 560, 21, '#4a4152', m2.pr || '', 7);
-        y += 26; t(60, y, 560, 28, '#b8610c', '微調步驟', 1, true); y = t(60, y + 44, 560, 21, '#4a4152', ST.length ? ST.map(function (z, i) { return (i + 1) + '. ' + z; }).join('\n') : '沒有微調', 8);
+        function pic(k, x, y, w, h, cap) { g.fillStyle = '#fff'; g.fillRect(x, y, w, h); g.strokeStyle = '#e3d7bd'; g.lineWidth = 2; g.strokeRect(x, y, w, h); var m = im[k]; if (m) { var r = Math.min(w / m.width, h / m.height); g.drawImage(m, x + (w - m.width * r) / 2, y + (h - m.height * r) / 2, m.width * r, m.height * r); } else t(x + 20, y + h / 2, w - 40, 22, '#8a7f6b', '（還沒有生成）', 1); if (cap) t(x, y + h + 34, w, 24, K[4], cap, 1, true); }
+        t(60, 86, 1380, 46, K[3], o.n || '居家燈具提案單', 1, true); t(1500, 80, 380, 26, '#8a7f6b', '編號 ' + code, 1);
+        var w0 = o.w ? t(60, 150, 560, 26, K[4], '「' + o.w + '」', 2, true) + 16 : 150; t(60, w0, 560, 28, K[2], '設計概念', 1, true); var y = t(60, w0 + 46, 560, 24, '#2a2333', concept || '（還沒有選定的文本概念）', o.w ? 15 : 18);
+        y = Math.max(y + 30, 420); t(60, y, 560, 28, K[2], '圖像提示詞', 1, true); y = t(60, y + 44, 560, 21, '#4a4152', m2.pr || '', 7);
+        y += 26; t(60, y, 560, 28, K[2], '微調步驟', 1, true); y = t(60, y + 44, 560, 21, '#4a4152', ST.length ? ST.map(function (z, i) { return (i + 1) + '. ' + z; }).join('\n') : '沒有微調', 8);
         pic('pick', 680, 130, 560, 560, '選定的燈'); pic('persp', 1290, 130, 570, 560, '透視圖'); pic('three', 1290, 760, 570, 440, '三視圖');
-        var prev = chain.slice(0, -1).filter(function (k) { return im[k]; }).slice(-4); t(680, 776, 560, 24, '#5b4a2e', prev.length ? '改的過程' : '', 1, true); prev.forEach(function (k, i) { pic(k, 680 + (i % 2) * 285, 800 + Math.floor(i / 2) * 215, 270, 200, ''); });
+        var prev = chain.slice(0, -1).filter(function (k) { return im[k]; }).slice(-4); t(680, 776, 560, 24, K[4], prev.length ? '改的過程' : '', 1, true); prev.forEach(function (k, i) { pic(k, 680 + (i % 2) * 285, 800 + Math.floor(i / 2) * 215, 270, 200, ''); });
         box.innerHTML = '<img alt="我的提案單" style="width:100%;border-radius:10px;border:1px solid var(--line)"><div class="row" style="margin-top:10px"><a class="btn main" id="pdl" download="提案單_' + esc(code) + '.png">下載這張提案單</a></div>'; var u = cv.toDataURL('image/png'); box.querySelector('img').src = u; box.querySelector('#pdl').href = u;
       }
       if (!left) return done(); keys.forEach(function (k) { var m = new Image(); m.onload = function () { im[k] = m; if (!--left) done(); }; m.onerror = function () { if (!--left) done(); }; m.src = I[k] || qa[k].img; });
