@@ -70,7 +70,7 @@
     },
     gallery: function (v, st) {
       var h = '<p class="small">讀取中…</p>'; plain(v, st, '<div class="imgs" id="gl">' + h + '</div><p class="small" id="gc"></p>');
-      fetch('refs/refs.json?v=1').then(function (r) { return r.json(); }).then(function (L) { v.querySelector('#gl').innerHTML = L.map(function (x) { return '<figure><img loading="lazy" src="refs/' + esc(x.file) + '" alt="' + esc(x.name) + '"><figcaption><b>' + esc(x.name) + '</b><br>' + esc([x.type, x.light].filter(Boolean).join('・')) + (x.note ? '<br>' + esc(x.note) : '') + '<br><span class="small">' + esc(x.credit) + '・<a target="_blank" rel="noopener" href="' + esc(x.source) + '">' + esc(x.license) + '</a></span></figcaption></figure>'; }).join(''); }).catch(function () { v.querySelector('#gl').innerHTML = '<p>參考圖還沒放上來。</p>'; });
+      fetch('refs/refs.json?v=2').then(function (r) { return r.json(); }).then(function (L) { v.querySelector('#gl').innerHTML = L.map(function (x) { return '<figure><img loading="lazy" src="refs/' + esc(x.file) + '" alt="' + esc(x.name) + '"><figcaption><b>' + esc(x.name) + '</b><br>' + esc([x.type, x.light].filter(Boolean).join('・')) + (x.note ? '<br>' + esc(x.note) : '') + '<br><span class="small">' + esc(x.credit) + '・<a target="_blank" rel="noopener" href="' + esc(x.source) + '">' + esc(x.license) + '</a></span></figcaption></figure>'; }).join(''); }).catch(function () { v.querySelector('#gl').innerHTML = '<p>參考圖還沒放上來。</p>'; });
       fnext(v, st, function () { return {}; });
     },
     texts: function (v, st) {
