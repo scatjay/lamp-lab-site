@@ -26,6 +26,7 @@ window.LAMP_IMAGES = function (ctx, v, st) {
     v.querySelector('#ms').innerHTML = R.map(function (r, i) { return '<span class="ms' + (r[1] ? ' got' : '') + '">' + (r[1] ? '✅' : '⬜') + ' ' + (i + 1) + '. ' + r[0] + '</span>'; }).join('');
   }
   function setPick(id) { d.pick = id; d.pr = pr.value; d.sel = sel; ctx.save(st.k, Object.assign({}, d)); draw(); }
+  function qsHook(v) { if (v._qs) return; v._qs = 1; D.on('lamp/usage/' + code + '/q', function (x) { v._q = x; v.querySelectorAll('.qs').forEach(function (e) { e.textContent = LAMP.qtext(x); }); }); }
   function draw() {
     if (!v.querySelector('#im')) return;
     D.get('lamp/q/' + code).then(function (q) {
@@ -33,15 +34,16 @@ window.LAMP_IMAGES = function (ctx, v, st) {
       q = q || {}; var h = '', wait = false, prev = null, qa = ctx.qa(); list = [];
       Object.keys(q).sort().forEach(function (id) { var x = j(q[id]) || {}; if (x.k !== 'img' || x.s !== st.k) return; x.id = id; var a = qa[id] || {}; x.img = a.img; x.err = a.err; list.push(x); });
       list.forEach(function (x, i) {
-        if (!x.img && !x.err) { if (Date.now() - (+x.id.split('_')[0]) < 180000) { wait = true; h += '<figure class="wait"><figcaption>💡 第 ' + (i + 1) + ' 張點燈中…</figcaption></figure>'; } else h += '<figure><figcaption>第 ' + (i + 1) + ' 張沒有回應，可以再生一次</figcaption></figure>'; return; }
+        if (!x.img && !x.err) { if (Date.now() - (+x.id.split('_')[0]) < 900000) { wait = true; h += '<figure class="wait"><figcaption>💡 第 ' + (i + 1) + ' 張 <span class="qs">已排隊…</span></figcaption></figure>'; } else h += '<figure><figcaption>第 ' + (i + 1) + ' 張沒有回應，可以再生一次</figcaption></figure>'; return; }
         if (x.err) { h += '<figure><figcaption>第 ' + (i + 1) + ' 張沒有生成：' + esc(x.err) + '</figcaption></figure>'; return; }
         var df = prev ? diff(prev.o || {}, x.o || {}) : []; prev = x;
         h += '<figure class="' + (d.pick === x.id ? 'pick' : '') + '"><img alt="第 ' + (i + 1) + ' 張燈具圖" src="' + esc(x.img) + '"><figcaption><b>第 ' + (i + 1) + ' 張' + (d.pick === x.id ? '・👑 選定' : '') + '</b>' + (df.length ? '<br>改了：' + esc(df.join('、')) : '') + '<br>' + esc(x.m.slice(0, 60)) + (P ? '' : '<br><label><input type="radio" name="ip" value="' + x.id + '" ' + (d.pick === x.id ? 'checked' : '') + '> 最符合文本概念</label>') + '</figcaption></figure>';
       });
-      v.querySelector('#im').innerHTML = h; gen.disabled = wait || busy || full; gen.textContent = wait ? '💡 點燈中…' : full ? '已到上限' : '✨ 生成一張'; missions();
+      v.querySelector('#im').innerHTML = h; v.querySelectorAll('.qs').forEach(function (e) { e.textContent = LAMP.qtext(v._q); }); gen.disabled = wait || busy || full; gen.textContent = wait ? '💡 點燈中…' : full ? '已到上限' : '✨ 生成一張'; missions();
       var pk = v.querySelector('#pk'); if (pk) pk.hidden = list.filter(function (x) { return x.img; }).length < 2;
       v.querySelectorAll('[name=ip]').forEach(function (r) { r.onchange = function () { setPick(r.value); }; });
     }).catch(function () {});
+    qsHook(v);
     Promise.all([D.get('lamp/usage/' + code), D.get('lamp/extra/' + code), D.get('lamp/req/' + code)]).then(function (r) {
       var u = r[0] || {}, x = r[1] || {}, rq = r[2], t = new Date(Date.now() + 288e5).toISOString().slice(0, 10), dc = (cfg.dayImg || 10) + ((x.day || {})[t] || 0), tc = (cfg.totalImg || 20) + (x.total || 0), dn = (u.day || {})[t] || 0, tn = u.img || 0; full = dn >= dc || tn >= tc;
       var e = v.querySelector('#left'); if (e) e.innerHTML = '<span>今天還可以生 <b>' + Math.max(0, Math.min(dc - dn, tc - tn)) + '</b> 張</span><span>全部還剩 <b>' + Math.max(0, tc - tn) + '</b> 張</span>';

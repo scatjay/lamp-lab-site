@@ -50,5 +50,6 @@
       ready: h.ready
     });
   }
-  window.LAMP = { D: D, gate: gate, ek: ek, esc: esc, txt: txt, mock: MOCK, signOut: function () { if (MOCK) location.search = '?mock=1'; else auth.signOut().then(function () { location.reload(); }); } };
+  function qtext(x) { if (!x) return '已送出，正在排隊…'; return x.pos ? '排隊第 ' + x.pos + ' 位，約 ' + (x.eta < 60 ? x.eta + ' 秒' : Math.ceil(x.eta / 60) + ' 分鐘') : '正在畫，約 ' + x.eta + ' 秒'; }
+  window.LAMP = { qtext: qtext, D: D, gate: gate, ek: ek, esc: esc, txt: txt, mock: MOCK, signOut: function () { if (MOCK) location.search = '?mock=1'; else auth.signOut().then(function () { location.reload(); }); } };
 })();
