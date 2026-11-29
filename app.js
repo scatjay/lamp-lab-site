@@ -171,7 +171,33 @@
       fnext(v, st, function () { miss('a'); if (part === 'a') { part = 'u'; tabs(); v.querySelector('.tabs').scrollIntoView(); throw '第一份填完了，接著填第二份。'; } clearTimeout(to); miss('u'); return get(); });
     }
   };
-  function vEnd(v) { var h = 0, s = code + (cons && cons.t); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; v.innerHTML = '<div class="card"><h1>完成了，謝謝你</h1><p>你的完成碼：<b style="font-size:24px">' + h.toString(36).toUpperCase().slice(-6) + '</b></p><p>' + txt(C.endNote || '') + '</p></div>'; }
+  /* 提案單：文本概念＋選定的燈＋微調步驟＋透視圖＋三視圖，畫在一張 1920×1280 畫布，可下載 PNG */
+  function poster(box) {
+    var m1 = S.m1 || {}, m2 = S.m2 || {}, concept = ((m1.a || [])[m1.pick || 0] || '').trim(), pick = m2.pick;
+    D.get('lamp/q/' + code).then(function (q) {
+      q = q || {}; var Q = {}; Object.keys(q).forEach(function (k) { Q[k] = j(q[k]) || {}; });
+      function last(m) { return Object.keys(Q).sort().reverse().filter(function (k) { return Q[k].mode === m && qa[k] && qa[k].img; })[0]; }
+      var chain = [], c = pick, n = 0; while (c && Q[c] && n++ < 12) { chain.unshift(c); c = Q[c].edit ? Q[c].ref : null; }
+      var I = { pick: pick && qa[pick] && qa[pick].img, persp: last('persp') && qa[last('persp')].img, three: last('three') && qa[last('three')].img };
+      if (!I.pick && !concept) { box.textContent = '還沒有選定的概念或圖，完成前面的任務後這裡會自動出現。'; return; }
+      var ST = chain.slice(1).map(function (k) { return Q[k].m; }), keys = Object.keys(I).filter(function (k) { return I[k]; }).concat(chain.slice(0, -1).filter(function (k) { return qa[k] && qa[k].img; }).slice(-4)), im = {}, left = keys.length;
+      function done() {
+        var W = 1920, H = 1280, cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = W; cv.height = H; g.fillStyle = '#fffdf7'; g.fillRect(0, 0, W, H); g.fillStyle = '#b8610c'; g.fillRect(0, 0, W, 14);
+        var F = '"Noto Sans TC","Microsoft JhengHei",sans-serif';
+        function t(x, y, w, size, col, str, max, bold) { g.font = (bold ? '700 ' : '400 ') + size + 'px ' + F; g.fillStyle = col; var L = [], ln = ''; String(str).split('\n').forEach(function (p) { for (var i = 0; i < p.length; i++) { if (g.measureText(ln + p[i]).width > w) { L.push(ln); ln = ''; } ln += p[i]; } L.push(ln); ln = ''; }); if (L.length > max) { L = L.slice(0, max); L[max - 1] = L[max - 1].slice(0, -1) + '…'; } L.forEach(function (z, i) { g.fillText(z, x, y + i * size * 1.5); }); return y + L.length * size * 1.5; }
+        function pic(k, x, y, w, h, cap) { g.fillStyle = '#fff'; g.fillRect(x, y, w, h); g.strokeStyle = '#e3d7bd'; g.lineWidth = 2; g.strokeRect(x, y, w, h); var m = im[k]; if (m) { var r = Math.min(w / m.width, h / m.height); g.drawImage(m, x + (w - m.width * r) / 2, y + (h - m.height * r) / 2, m.width * r, m.height * r); } else t(x + 20, y + h / 2, w - 40, 22, '#8a7f6b', '（還沒有生成）', 1); if (cap) t(x, y + h + 34, w, 24, '#5b4a2e', cap, 1, true); }
+        t(60, 86, 1200, 46, '#3a2c14', '居家燈具提案單', 1, true); t(1500, 80, 380, 26, '#8a7f6b', '編號 ' + code, 1);
+        t(60, 150, 560, 28, '#b8610c', '設計概念', 1, true); var y = t(60, 196, 560, 24, '#2a2333', concept || '（還沒有選定的文本概念）', 18);
+        y = Math.max(y + 30, 420); t(60, y, 560, 28, '#b8610c', '圖像提示詞', 1, true); y = t(60, y + 44, 560, 21, '#4a4152', m2.pr || '', 7);
+        y += 26; t(60, y, 560, 28, '#b8610c', '微調步驟', 1, true); y = t(60, y + 44, 560, 21, '#4a4152', ST.length ? ST.map(function (z, i) { return (i + 1) + '. ' + z; }).join('\n') : '沒有微調', 8);
+        pic('pick', 680, 130, 560, 560, '選定的燈'); pic('persp', 1290, 130, 570, 560, '透視圖'); pic('three', 1290, 760, 570, 440, '三視圖');
+        var prev = chain.slice(0, -1).filter(function (k) { return im[k]; }).slice(-4); t(680, 776, 560, 24, '#5b4a2e', prev.length ? '改的過程' : '', 1, true); prev.forEach(function (k, i) { pic(k, 680 + (i % 2) * 285, 800 + Math.floor(i / 2) * 215, 270, 200, ''); });
+        box.innerHTML = '<img alt="我的提案單" style="width:100%;border-radius:10px;border:1px solid var(--line)"><div class="row" style="margin-top:10px"><a class="btn main" id="pdl" download="提案單_' + esc(code) + '.png">下載這張提案單</a></div>'; var u = cv.toDataURL('image/png'); box.querySelector('img').src = u; box.querySelector('#pdl').href = u;
+      }
+      if (!left) return done(); keys.forEach(function (k) { var m = new Image(); m.onload = function () { im[k] = m; if (!--left) done(); }; m.onerror = function () { if (!--left) done(); }; m.src = I[k] || qa[k].img; });
+    }).catch(function (e) { box.textContent = '提案單整理失敗：' + em(e); });
+  }
+  function vEnd(v) { var h = 0, s = code + (cons && cons.t); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; v.innerHTML = '<div class="card"><h1>完成了，謝謝你</h1><p>你的完成碼：<b style="font-size:24px">' + h.toString(36).toUpperCase().slice(-6) + '</b></p><p>' + txt(C.endNote || '') + txt(C.endNote || '') + '</p></div><div class="card"><h2>我的提案單</h2><p class="small">自動把你的概念文字、選定的燈、微調步驟和圖面排成一張。只放編號，不放姓名。</p><div id="ps">整理中…</div></div>'; poster(v.querySelector('#ps')); }
   function ask(o) { var id = Date.now() + '_' + ('000000' + Math.floor(Math.random() * 1e6)).slice(-6); return D.set('lamp/q/' + code + '/' + id, JSON.stringify(o)).then(function () { return id; }); }
   function mkCoach() {
     if (document.getElementById('coach')) return; var d = document.createElement('div');
